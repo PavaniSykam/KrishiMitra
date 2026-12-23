@@ -1,0 +1,162 @@
+import { useEffect, useState } from 'react'
+import { AlertCircle, Loader2, ScanSearch } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
+import { analyzeCrop } from '../services/diagnosisService'
+import { addReportFromDiagnosis } from '../services/reportService'
+import ImageUploader from '../components/upload/ImageUploader'
+import ImagePreview from '../components/upload/ImagePreview'
+import CropSelector from '../components/upload/CropSelector'
+import SymptomForm from '../components/diagnosis/SymptomForm'
+import DiagnosisResult from '../components/diagnosis/DiagnosisResult'
+import { useToast } from '../components/common/Toast'
+
+export default function Diagnosis() {
+  const { language, t } = useLanguage()
+  const { showToast } = useToast()
+
+  const [imageFile, setImageFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [cropType, setCropType] = useState('Rice')
+  const [symptoms, setSymptoms] = useState('')
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
+
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl('')
+      return undefined
+    }
+    const url = URL.createObjectURL(imageFile)
+    setPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [imageFile])
+
+  const handleAnalyze = async () => {
+    setError('')
+    if (!imageFile) {
+      setError(
+        language === 'te'
+          ? 'దయచేసి ముందుగా పంట ఫోటోను అప్‌లోడ్ చేయండి.'
+          : 'Please upload a crop image before clicking Analyze Crop.'
+      )
+      return
+    }
+
+    setIsAnalyzing(true)
+    try {
+      const analysis = await analyzeCrop({
+        imageFile,
+        cropType,
+        symptoms,
+        language,
+      })
+      setResult(analysis)
+      addReportFromDiagnosis(analysis)
+      showToast(
+        language === 'te'
+          ? 'విశ్లేషణ పూర్తయింది మరియు నివేదిక సేవ్ చేయబడింది.'
+          : 'Analysis complete and saved to Reports.',
+        'success'
+      )
+    } catch (err) {
+      const message = err.message || 'Failed to analyze crop image.'
+      setError(message)
+      showToast(message, 'error')
+    } finally {
+      setIsAnalyzing(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">{t.diagnosis.title}</h1>
+        <p className="mt-1 text-sm text-gray-600">{t.diagnosis.subtitle}</p>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        {/* Left column: Upload & Form */}
+        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 className="text-sm font-semibold text-gray-900 mb-2">{t.diagnosis.uploadLabel}</h2>
+            {!imageFile ? (
+              <ImageUploader
+                onImageSelect={(file) => {
+                  setImageFile(file)
+                  setError('')
+                }}
+                disabled={isAnalyzing}
+              />
+            ) : (
+              <ImagePreview
+                file={imageFile}
+                previewUrl={previewUrl}
+                onRemove={() => {
+                  setImageFile(null)
+                  setResult(null)
+                }}
+                disabled={isAnalyzing}
+              />
+            )}
+          </div>
+
+          <CropSelector value={cropType} onChange={setCropType} disabled={isAnalyzing} />
+
+          <SymptomForm value={symptoms} onChange={setSymptoms} disabled={isAnalyzing} />
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-red-800">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleAnalyze}
+            disabled={isAnalyzing}
+            className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[#166534] text-sm sm:text-base font-semibold text-white hover:bg-[#14532d] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {isAnalyzing ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                {t.diagnosis.analyzing}
+              </>
+            ) : (
+              <>
+                <ScanSearch className="h-5 w-5" />
+                {t.diagnosis.analyzeBtn}
+              </>
+            )}
+          </button>
+        </section>
+
+        {/* Right column: Result / Empty State */}
+        <section>
+          {isAnalyzing ? (
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-10 text-center space-y-3">
+              <Loader2 className="h-10 w-10 text-[#166534] animate-spin mx-auto" />
+              <h2 className="text-base font-bold text-gray-900">{t.diagnosis.analyzing}</h2>
+              <p className="text-sm text-gray-600">
+                Checking leaf patterns and preparing preliminary guidance...
+              </p>
+            </div>
+          ) : result ? (
+            <DiagnosisResult result={result} />
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-10 sm:p-12 text-center">
+              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F0FDF4] text-[#166534] mb-4">
+                <ScanSearch className="h-7 w-7" />
+              </span>
+              <h2 className="text-base font-bold text-gray-900">{t.diagnosis.emptyTitle}</h2>
+              <p className="mt-1.5 text-sm text-gray-600 max-w-sm mx-auto leading-relaxed">
+                {t.diagnosis.emptyDesc}
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
