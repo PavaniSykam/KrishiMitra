@@ -1,16 +1,39 @@
-import { setAuthToken, simulateDelay } from './api'
+import {
+  USER_STORAGE_KEY,
+  apiRequest,
+  clearStoredSession,
+  getAuthToken,
+  setAuthToken,
+} from './api'
 
-const USER_STORAGE_KEY = 'krishimitra_user'
+function formatMemberSince(createdAt) {
+  if (!createdAt) return '—'
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return String(createdAt)
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}
 
-const DEFAULT_MOCK_USER = {
-  id: 'usr-101',
-  fullName: 'Ramesh Reddy',
-  identifier: 'ramesh.reddy@example.com',
-  location: 'Guntur, Andhra Pradesh',
-  primaryCrops: ['Rice', 'Chili', 'Cotton'],
-  preferredLanguage: 'en',
-  memberSince: 'March 2025',
-  isGuest: false,
+export function normalizeUser(apiUser) {
+  if (!apiUser) return null
+  const primaryCrops = Array.isArray(apiUser.primary_crops)
+    ? apiUser.primary_crops
+    : Array.isArray(apiUser.primaryCrops)
+      ? apiUser.primaryCrops
+      : []
+
+  return {
+    id: apiUser.id,
+    fullName: apiUser.full_name ?? apiUser.fullName ?? '',
+    identifier: apiUser.identifier ?? '',
+    preferredLanguage: apiUser.preferred_language ?? apiUser.preferredLanguage ?? 'en',
+    location: apiUser.district ?? apiUser.location ?? '',
+    primaryCrops,
+    memberSince: apiUser.created_at
+      ? formatMemberSince(apiUser.created_at)
+      : apiUser.memberSince || '—',
+    createdAt: apiUser.created_at ?? apiUser.createdAt ?? null,
+    isGuest: Boolean(apiUser.isGuest),
+  }
 }
 
 function readStoredUser() {
@@ -38,65 +61,67 @@ export function getCurrentUser() {
   return readStoredUser()
 }
 
-export async function signIn({ identifier, password, preferredLanguage }) {
-  await simulateDelay(700)
+export async function fetchMe() {
+  const token = getAuthToken()
+  if (!token) return null
+  const data = await apiRequest('/auth/me', { method: 'GET', auth: true })
+  const user = normalizeUser(data)
+  writeStoredUser(user)
+  return user
+}
 
+export async function signIn({ identifier, password }) {
   if (!identifier?.trim() || !password?.trim()) {
     throw new Error('Please enter your email/phone and password.')
   }
 
-  if (password.length < 6) {
-    throw new Error('Invalid credentials. Password must be at least 6 characters.')
+  const data = await apiRequest('/auth/login', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({
+      identifier: identifier.trim(),
+      password,
+    }),
+  })
+
+  if (data?.access_token) {
+    setAuthToken(data.access_token)
   }
 
-  const stored = readStoredUser()
-  const user = {
-    ...(stored && !stored.isGuest ? stored : DEFAULT_MOCK_USER),
-    identifier: identifier.trim(),
-    preferredLanguage: preferredLanguage || stored?.preferredLanguage || 'en',
-    isGuest: false,
-  }
-
-  setAuthToken('mock-jwt-token-krishimitra')
+  const user = normalizeUser(data?.user ?? data)
   writeStoredUser(user)
   return user
 }
 
-export async function register({
-  fullName,
-  identifier,
-  password,
-  location = 'Guntur, Andhra Pradesh',
-  preferredLanguage = 'en',
-}) {
-  await simulateDelay(850)
-
+export async function register({ fullName, identifier, password, preferredLanguage = 'en' }) {
   if (!fullName?.trim() || !identifier?.trim() || !password?.trim()) {
     throw new Error('All required fields must be filled in.')
   }
 
-  const now = new Date()
-  const memberSince = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  const data = await apiRequest('/auth/register', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({
+      full_name: fullName.trim(),
+      identifier: identifier.trim(),
+      password,
+      preferred_language: preferredLanguage,
+    }),
+  })
 
-  const user = {
-    id: `usr-${Date.now()}`,
-    fullName: fullName.trim(),
-    identifier: identifier.trim(),
-    location: location.trim() || 'India',
-    primaryCrops: ['Rice'],
-    preferredLanguage,
-    memberSince,
-    isGuest: false,
+  if (data?.access_token) {
+    setAuthToken(data.access_token)
   }
 
-  setAuthToken('mock-jwt-token-krishimitra')
+  const user = normalizeUser(data?.user ?? data)
   writeStoredUser(user)
   return user
 }
 
+/**
+ * Purely client-side guest session so demo users can browse without an account.
+ */
 export async function continueAsGuest(preferredLanguage = 'en') {
-  await simulateDelay(350)
-
   const guestUser = {
     id: 'usr-guest',
     fullName: preferredLanguage === 'te' ? 'అతిథి రైతు' : 'Guest Farmer',
@@ -114,47 +139,70 @@ export async function continueAsGuest(preferredLanguage = 'en') {
 }
 
 export async function sendPasswordResetCode(identifier) {
-  await simulateDelay(650)
   if (!identifier?.trim()) {
     throw new Error('Please enter your registered email or phone number.')
   }
+
+  const data = await apiRequest('/auth/forgot-password', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({ identifier: identifier.trim() }),
+  })
+
   return {
-    success: true,
-    sentTo: identifier.trim(),
-    demoCode: '123456',
+    message: data?.message || 'Reset code requested.',
+    expiresInMinutes: data?.expires_in_minutes ?? 15,
+    devResetCode: data?.dev_reset_code ?? null,
   }
 }
 
-export async function verifyPasswordResetCode(code) {
-  await simulateDelay(500)
-  if (!code || code.trim().length < 4) {
-    throw new Error('Please enter a valid reset code (use 123456 for demo).')
+export async function resetPassword({ identifier, resetCode, newPassword }) {
+  if (!identifier?.trim() || !resetCode?.trim() || !newPassword) {
+    throw new Error('Identifier, reset code, and new password are required.')
   }
-  return { valid: true }
-}
 
-export async function resetPassword({ identifier, code, newPassword }) {
-  await simulateDelay(700)
-  if (!identifier || !code || !newPassword || newPassword.length < 8) {
-    throw new Error('Password must be at least 8 characters long.')
-  }
-  return { success: true }
+  return apiRequest('/auth/reset-password', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({
+      identifier: identifier.trim(),
+      reset_code: resetCode.trim(),
+      new_password: newPassword,
+    }),
+  })
 }
 
 export async function updateUserProfile(updates) {
-  await simulateDelay(600)
-  const current = readStoredUser() || DEFAULT_MOCK_USER
-  const updated = {
-    ...current,
-    ...updates,
-    memberSince: current.memberSince,
+  const current = readStoredUser()
+
+  // Allow guest users to update local preview state without calling protected API
+  if (current?.isGuest || !getAuthToken()) {
+    const updated = normalizeUser({ ...current, ...updates, isGuest: Boolean(current?.isGuest) })
+    writeStoredUser(updated)
+    return updated
   }
+
+  const payload = {}
+  if (updates.fullName !== undefined) payload.full_name = updates.fullName
+  if (updates.identifier !== undefined) payload.identifier = updates.identifier
+  if (updates.preferredLanguage !== undefined) {
+    payload.preferred_language = updates.preferredLanguage
+  }
+  if (updates.location !== undefined) payload.district = updates.location
+  if (updates.primaryCrops !== undefined) payload.primary_crops = updates.primaryCrops
+
+  const data = await apiRequest('/auth/me', {
+    method: 'PATCH',
+    auth: true,
+    body: JSON.stringify(payload),
+  })
+
+  const updated = normalizeUser(data)
   writeStoredUser(updated)
   return updated
 }
 
 export async function updateUserPassword({ currentPassword, newPassword }) {
-  await simulateDelay(700)
   if (!currentPassword?.trim()) {
     throw new Error('Current password is required.')
   }
@@ -164,18 +212,26 @@ export async function updateUserPassword({ currentPassword, newPassword }) {
   if (currentPassword === newPassword) {
     throw new Error('New password must be different from your current password.')
   }
-  return { success: true }
+
+  return apiRequest('/auth/change-password', {
+    method: 'POST',
+    auth: true,
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  })
 }
 
 export async function signOut() {
-  await simulateDelay(250)
-  setAuthToken(null)
-  writeStoredUser(null)
+  clearStoredSession()
 }
 
 export async function deleteAccount() {
-  await simulateDelay(600)
-  setAuthToken(null)
-  writeStoredUser(null)
+  const current = readStoredUser()
+  if (current && !current.isGuest && getAuthToken()) {
+    await apiRequest('/auth/me', { method: 'DELETE', auth: true })
+  }
+  clearStoredSession()
   return { deleted: true }
 }

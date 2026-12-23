@@ -8,6 +8,7 @@ export default function ChatMessage({
   onStop,
 }) {
   const isUser = message.role === 'user'
+  const sources = Array.isArray(message.sources) ? message.sources : []
 
   return (
     <div className={`flex items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -25,6 +26,19 @@ export default function ChatMessage({
         }`}
       >
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.text}</p>
+
+        {!isUser && sources.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Sources">
+            {sources.map((src, idx) => (
+              <span
+                key={`${src}-${idx}`}
+                className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-[#F8FAF7] px-2.5 py-0.5 text-[11px] font-medium text-gray-600"
+              >
+                {src}
+              </span>
+            ))}
+          </div>
+        )}
 
         {!isUser && (
           <div className="mt-2.5 pt-2 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-2">

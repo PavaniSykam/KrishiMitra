@@ -1,6 +1,7 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 export const AUTH_TOKEN_KEY = 'krishimitra_auth_token'
+export const USER_STORAGE_KEY = 'krishimitra_user'
 
 export function getAuthToken() {
   try {
@@ -22,48 +23,93 @@ export function setAuthToken(token) {
   }
 }
 
+export function clearStoredSession() {
+  setAuthToken(null)
+  try {
+    localStorage.removeItem(USER_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isAuthEntryEndpoint(endpoint) {
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  return path.startsWith('/auth/login') || path.startsWith('/auth/register')
+}
+
+async function parseErrorMessage(response) {
+  const fallbackMessage = `Request failed with status ${response.status}`
+  try {
+    const data = await response.json()
+    if (typeof data?.detail === 'string' && data.detail.trim()) {
+      return data.detail
+    }
+    if (Array.isArray(data?.detail) && data.detail.length > 0) {
+      return data.detail.map((item) => item?.msg || String(item)).join(', ')
+    }
+    if (typeof data?.message === 'string' && data.message.trim()) {
+      return data.message
+    }
+    return fallbackMessage
+  } catch {
+    return fallbackMessage
+  }
+}
+
 /**
  * Shared HTTP client configured for the FastAPI backend.
- * Currently unused by mock services, ready to be wired up when backend endpoints go live.
+ * Supports JSON, FormData (auto multipart boundary), and Blob responses.
  */
 export async function apiRequest(endpoint, options = {}) {
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
-  const token = getAuthToken()
-  const isFormData = options.body instanceof FormData
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  const url = `${API_BASE_URL}${path}`
+  const { auth = true, responseType = 'auto', body, headers: customHeaders, ...rest } = options
+
+  const token = auth ? getAuthToken() : null
+  const isFormData = body instanceof FormData
 
   const headers = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...customHeaders,
   }
 
   const response = await fetch(url, {
-    ...options,
+    ...rest,
+    body,
     headers,
   })
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`
-    try {
-      const errorData = await response.json()
-      message = errorData.detail || errorData.message || message
-    } catch {
-      // Fallback to default message
+    if (response.status === 401 && !isAuthEntryEndpoint(path)) {
+      clearStoredSession()
     }
+    const message = await parseErrorMessage(response)
     const error = new Error(message)
     error.status = response.status
     throw error
   }
 
+  if (responseType === 'blob') {
+    return response.blob()
+  }
+
+  if (responseType === 'text') {
+    return response.text()
+  }
+
+  if (response.status === 204) {
+    return null
+  }
+
   const contentType = response.headers.get('content-type') || ''
+  if (contentType.includes('application/pdf') || contentType.includes('application/octet-stream')) {
+    return response.blob()
+  }
   if (contentType.includes('application/json')) {
     return response.json()
   }
   return response.text()
-}
-
-export function simulateDelay(ms = 600) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export { API_BASE_URL }

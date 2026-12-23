@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Globe } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { STARTER_QUESTIONS, sendChatMessage } from '../services/chatService'
 import { useSpeechOutput } from '../hooks/useSpeechOutput'
@@ -9,6 +10,7 @@ import VoiceStatus from '../components/voice/VoiceStatus'
 import { useToast } from '../components/common/Toast'
 
 export default function Chatbot() {
+  const { user } = useAuth()
   const { language, t } = useLanguage()
   const { showToast } = useToast()
   const speech = useSpeechOutput()
@@ -35,10 +37,14 @@ export default function Chatbot() {
     setIsSending(true)
 
     try {
-      const reply = await sendChatMessage({ message: clean, language })
+      const reply = await sendChatMessage({
+        question: clean,
+        language,
+        crop: user?.primaryCrops?.[0] || '',
+      })
       setMessages((prev) => [...prev, reply])
-    } catch {
-      showToast('Failed to get a response. Please try again.', 'error')
+    } catch (err) {
+      showToast(err.message || 'Failed to get a response. Please try again.', 'error')
     } finally {
       setIsSending(false)
     }

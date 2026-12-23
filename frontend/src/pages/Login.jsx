@@ -3,11 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Sprout } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import {
-  resetPassword,
-  sendPasswordResetCode,
-  verifyPasswordResetCode,
-} from '../services/authService'
+import { resetPassword, sendPasswordResetCode } from '../services/authService'
 import LanguageSelector from '../components/common/LanguageSelector'
 import { useToast } from '../components/common/Toast'
 
@@ -84,6 +80,7 @@ export default function Login() {
   // Forgot state
   const [forgotId, setForgotId] = useState('')
   const [resetCode, setResetCode] = useState('')
+  const [devResetHint, setDevResetHint] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
 
@@ -93,6 +90,7 @@ export default function Login() {
     setFieldErrors({})
     if (nextMode === 'forgot') {
       setForgotStep(1)
+      setDevResetHint('')
     }
   }
 
@@ -166,15 +164,14 @@ export default function Login() {
           return
         }
         const res = await sendPasswordResetCode(forgotId)
-        showToast(`Reset code sent (demo code: ${res.demoCode})`, 'info', 5000)
+        setDevResetHint(res.devResetCode || '')
+        showToast(res.message || 'Reset code requested.', 'info', 4500)
         setForgotStep(2)
       } else if (forgotStep === 2) {
         if (!resetCode.trim()) {
           setFieldErrors({ resetCode: 'Enter the reset code.' })
           return
         }
-        await verifyPasswordResetCode(resetCode)
-        showToast('Code verified. Set your new password.', 'success')
         setForgotStep(3)
       } else {
         if (newPassword.length < 8) {
@@ -185,10 +182,15 @@ export default function Login() {
           setFieldErrors({ confirmNewPassword: 'Passwords do not match.' })
           return
         }
-        await resetPassword({ identifier: forgotId, code: resetCode, newPassword })
+        await resetPassword({
+          identifier: forgotId,
+          resetCode,
+          newPassword,
+        })
         showToast('Password reset successful. Please sign in.', 'success')
         setSignInId(forgotId)
         setSignInPassword('')
+        setDevResetHint('')
         switchMode('signin')
       }
     } catch (err) {
@@ -275,9 +277,14 @@ export default function Login() {
                 {forgotStep === 1
                   ? 'Enter your email or phone number'
                   : forgotStep === 2
-                    ? 'Enter the verification code (demo: 123456)'
+                    ? 'Enter the verification code sent to you'
                     : 'Choose a new strong password'}
               </p>
+              {devResetHint && forgotStep === 2 && (
+                <p className="mt-2 rounded-lg border border-[#D97706]/30 bg-[#FFFBEB] px-3 py-1.5 text-xs font-medium text-[#92400e]">
+                  Dev reset code: <span className="font-mono font-bold">{devResetHint}</span>
+                </p>
+              )}
             </div>
           )}
 
@@ -468,7 +475,7 @@ export default function Login() {
                     type="text"
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
-                    placeholder="Enter 6-digit code (123456)"
+                    placeholder="Enter verification code"
                     className={`w-full h-11 rounded-xl border bg-white px-3.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534]/30 focus:border-[#166534] ${
                       fieldErrors.resetCode ? 'border-red-400' : 'border-[#E5E7EB]'
                     }`}

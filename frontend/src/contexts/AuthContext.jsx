@@ -1,7 +1,9 @@
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { getAuthToken } from '../services/api'
 import {
   continueAsGuest as guestService,
   deleteAccount as deleteAccountService,
+  fetchMe,
   getCurrentUser,
   register as registerService,
   signIn as signInService,
@@ -15,6 +17,25 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getCurrentUser())
   const [isLoading, setIsLoading] = useState(false)
+
+  // Hydrate authenticated user profile from GET /auth/me when a token exists
+  useEffect(() => {
+    const token = getAuthToken()
+    if (!token) return undefined
+
+    let active = true
+    fetchMe()
+      .then((freshUser) => {
+        if (active && freshUser) setUser(freshUser)
+      })
+      .catch(() => {
+        if (active) setUser(null)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const login = async (credentials) => {
     setIsLoading(true)

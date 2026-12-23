@@ -1,6 +1,7 @@
+import { apiRequest } from './api'
+
 /**
- * Browser Web Speech API helpers for voice input and text-to-speech output.
- * Cleanly separated so backend Whisper/TTS endpoints can be plugged in later.
+ * Browser Web Speech API helpers + backend transcription fallback (POST /transcribe).
  */
 
 export function getSpeechRecognitionConstructor() {
@@ -31,4 +32,29 @@ export function selectPreferredVoice(language = 'en') {
     voices.find((v) => v.lang.toLowerCase().startsWith(language === 'te' ? 'te' : 'en')) ||
     voices[0]
   )
+}
+
+/**
+ * Fallback audio transcription using backend POST /transcribe (multipart/form-data).
+ */
+export async function transcribeAudio(audioBlob, language = 'en') {
+  if (!audioBlob) {
+    throw new Error('No audio recording provided.')
+  }
+
+  const formData = new FormData()
+  const filename = audioBlob.name || 'recording.webm'
+  formData.append('file', audioBlob, filename)
+  formData.append('language', language)
+
+  const data = await apiRequest('/transcribe', {
+    method: 'POST',
+    auth: true,
+    body: formData,
+  })
+
+  return {
+    transcript: data?.transcript || '',
+    language: data?.language || language,
+  }
 }
