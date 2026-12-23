@@ -10,4 +10,6 @@ pymongo>=4.9.0
 fpdf2>=2.8.1
 pillow>=10.4.0
 groq>=0.11.0
+bcrypt>=4.2.0
+PyJWT>=2.9.0
 pytest>=8.3.0

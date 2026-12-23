@@ -31,6 +31,14 @@ async def connect_to_mongo() -> None:
         _client = client
         _database = client[settings.MONGODB_DB_NAME]
         logger.info("Connected to MongoDB database '%s'.", settings.MONGODB_DB_NAME)
+        try:
+            await _database["users"].create_index("identifier", unique=True)
+            logger.info("Ensured unique index on users.identifier.")
+        except Exception as index_exc:
+            logger.warning(
+                "Could not create unique index on users.identifier: %s",
+                index_exc,
+            )
     except Exception as exc:
         logger.warning(
             "Failed to connect to MongoDB; continuing startup without MongoDB. Error: %s",

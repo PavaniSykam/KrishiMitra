@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     MONGODB_URI: str = ""
     MONGODB_DB_NAME: str = "krishimitra"
     GROQ_API_KEY: str = ""
+    JWT_SECRET: str = ""
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 1440
+    RESET_CODE_EXPIRE_MINUTES: int = 15
 
     model_config = SettingsConfigDict(
         env_file=".env",
