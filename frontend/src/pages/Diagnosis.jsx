@@ -78,7 +78,7 @@ export default function Diagnosis() {
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* Left column: Upload & Form */}
-        <section className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 space-y-5">
+        <section className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-5 sm:p-6 space-y-5">
           <div>
             <h2 className="text-sm font-semibold text-gray-900 mb-2">{t.diagnosis.uploadLabel}</h2>
             {!imageFile ? (
@@ -136,7 +136,7 @@ export default function Diagnosis() {
         {/* Right column: Result / Empty State */}
         <section>
           {isAnalyzing ? (
-            <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-10 text-center space-y-3">
+            <div className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-10 text-center space-y-3">
               <Loader2 className="h-10 w-10 text-[#1B4332] animate-spin mx-auto" />
               <h2 className="text-base font-bold text-gray-900">{t.diagnosis.analyzing}</h2>
               <p className="text-sm text-gray-600">{t.diagnosis.analyzingDesc}</p>
@@ -144,7 +144,7 @@ export default function Diagnosis() {
           ) : result ? (
             <DiagnosisResult result={result} />
           ) : (
-            <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white p-10 sm:p-12 text-center">
+            <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white/90 backdrop-blur-sm p-10 sm:p-12 text-center">
               <img
                 src={cardDiagnoseImg}
                 alt={t.diagnosis.emptyTitle}

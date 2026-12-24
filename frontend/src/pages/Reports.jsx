@@ -58,7 +58,7 @@ export default function Reports() {
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-4 flex flex-col sm:flex-row gap-3">
+      <div className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -85,7 +85,7 @@ export default function Reports() {
       </div>
 
       {/* Content */}
-      <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs overflow-hidden">
+      <div className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs overflow-hidden">
         {isLoading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-2 text-gray-600">
             <Loader2 className="h-7 w-7 animate-spin text-[#166534]" />

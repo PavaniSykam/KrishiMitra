@@ -11,6 +11,7 @@ import Diagnosis from './pages/Diagnosis'
 import Chatbot from './pages/Chatbot'
 import Reports from './pages/Reports'
 import Profile from './pages/Profile'
+import greenFields from './assets/green-fields.jpg'
 
 function AppShell({ children }) {
   return (
@@ -18,11 +19,18 @@ function AppShell({ children }) {
       <Navbar />
       <div className="flex flex-1 min-h-0">
         <Sidebar />
-        <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-          <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        <div className="relative flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 lg:left-60 bg-cover bg-center opacity-[0.14]"
+            style={{ backgroundImage: `url(${greenFields})` }}
+          />
+          <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
             {children}
           </main>
-          <Footer />
+          <div className="relative z-10">
+            <Footer />
+          </div>
         </div>
       </div>
     </div>

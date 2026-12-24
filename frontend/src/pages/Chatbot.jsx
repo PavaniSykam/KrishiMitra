@@ -56,7 +56,7 @@ export default function Chatbot() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:h-[calc(100vh-8rem)] lg:min-h-[500px]">
       {/* Left Panel: Bot Illustration & 3 Quick Prompts */}
-      <aside className="lg:col-span-4 rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <aside className="lg:col-span-4 rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-5">
         <div className="text-center">
           <img
             src={cardChatbotImg}
@@ -88,8 +88,8 @@ export default function Chatbot() {
       </aside>
 
       {/* Right Panel: Chat Conversation */}
-      <div className="lg:col-span-8 h-[520px] lg:h-full flex flex-col rounded-2xl border border-[#E6E2D3] bg-[#F8F6EE] shadow-xs overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-b border-[#E6E2D3]">
+      <div className="lg:col-span-8 h-[520px] lg:h-full flex flex-col rounded-2xl border border-[#E6E2D3] bg-[#F8F6EE]/85 backdrop-blur-sm shadow-xs overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white/90 backdrop-blur-sm border-b border-[#E6E2D3]">
           <h2 className="text-base font-bold text-[#143A26]">{t.chatbot.title}</h2>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#143A26]/15 bg-[#E9F2EC] px-3 py-1 text-xs font-semibold text-[#143A26]">

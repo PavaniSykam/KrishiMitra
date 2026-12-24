@@ -171,7 +171,7 @@ export default function Profile() {
       {/* Three-column Card Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
         {/* Left Card: Avatar Summary */}
-        <section className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-6 text-center flex flex-col items-center">
+        <section className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-6 text-center flex flex-col items-center">
           <img
             src={farmerAvatarImg}
             alt={displayName}
@@ -216,7 +216,7 @@ export default function Profile() {
         {/* Middle Card: Personal Information */}
         <form
           onSubmit={handleSaveProfile}
-          className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 space-y-4"
+          className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-5 sm:p-6 space-y-4"
         >
           <h2 className="text-base font-bold text-[#143A26] border-b border-[#E6E2D3] pb-3.5">
             {t.profile.personalDetails}
@@ -307,7 +307,7 @@ export default function Profile() {
         {/* Right Card: Change Password */}
         <form
           onSubmit={handleUpdatePassword}
-          className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 space-y-4"
+          className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-5 sm:p-6 space-y-4"
         >
           <h2 className="text-base font-bold text-[#143A26] border-b border-[#E6E2D3] pb-3.5">
             {t.profile.security}

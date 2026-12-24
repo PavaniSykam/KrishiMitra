@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Clock, ScanSearch, Sprout } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Clock, Sprout } from 'lucide-react'
 import heroFarmerImg from '../assets/hero-farmer.jpg'
 import cardDiagnoseImg from '../assets/card-diagnose.png'
 import cardChatbotImg from '../assets/card-chatbot.png'
@@ -61,38 +61,34 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#E6E2D3] bg-[#FEF6E0] shadow-xs">
-        <img
-          src={heroFarmerImg}
-          alt=""
-          aria-hidden="true"
-          className="hidden sm:block absolute inset-y-0 right-0 h-full w-[52%] md:w-[48%] object-cover object-center"
-        />
+      {/* Seamless Full-bleed Hero Banner */}
+      <div
+        className="relative overflow-hidden rounded-2xl bg-cover bg-right md:bg-center min-h-[240px] flex items-center p-6 md:p-8 shadow-xs"
+        style={{ backgroundImage: `url(${heroFarmerImg})` }}
+      >
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#FEF6E0] via-[#FEF6E0]/90 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#143A26]/85 via-[#143A26]/60 via-40% to-transparent"
         />
 
-        <div className="relative z-10 px-6 py-7 sm:px-8 sm:py-10 max-w-xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F2EC] border border-[#143A26]/15 px-3 py-1 text-xs font-semibold text-[#143A26] mb-3">
+        <div className="relative z-10 max-w-lg flex flex-col items-start gap-2 text-white">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/15 backdrop-blur-sm border border-white/10 text-white">
             <Sprout className="h-3.5 w-3.5" />
             {t.tagline}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#143A26]">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white mt-1">
             {t.home.greeting}, {firstName}
           </h1>
-          <p className="mt-1.5 text-sm sm:text-base text-[#3D4A3F]">{t.home.subtitle}</p>
+          <p className="text-white/90 text-sm md:text-base max-w-md">{t.home.subtitle}</p>
           <Link
             to="/diagnosis"
-            className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 text-sm font-semibold text-white hover:bg-[#143326] transition-colors duration-150 shadow-xs"
+            className="mt-3 inline-flex items-center gap-2 bg-[#1B4332] hover:bg-[#143326] text-white px-5 py-2.5 rounded-xl font-medium transition-colors duration-150 shadow-sm border border-[#235841]"
           >
-            <ScanSearch className="h-4 w-4" />
             <span>{t.home.diagnoseTitle}</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-      </section>
+      </div>
 
       {/* Quick Action Cards */}
       <section>
