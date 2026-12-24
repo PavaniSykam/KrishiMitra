@@ -59,7 +59,7 @@ export default function ChatWindow({
       {isLoading && (
         <div className="flex items-center gap-2.5 text-sm text-gray-600 pl-11">
           <Loader2 className="h-4 w-4 animate-spin text-[#166534]" />
-          <span>Thinking...</span>
+          <span>{t.common.thinking}</span>
         </div>
       )}
 

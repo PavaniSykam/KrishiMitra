@@ -14,10 +14,10 @@ export default function DiagnosisResult({ result }) {
   const advisorySummary = result.advisorySummary || result.summary || ''
 
   return (
-    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+    <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E2D3] pb-4">
         <div>
-          <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[#166534] mb-1">
+          <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[#2D6A4F] mb-1">
             {t.diagnosis.likelyCondition} • {result.id}
           </span>
           <h2 className="text-xl font-bold text-gray-900">{result.condition}</h2>
@@ -57,7 +57,7 @@ export default function DiagnosisResult({ result }) {
       <ConfidenceIndicator value={result.confidence} />
 
       {advisorySummary && (
-        <p className="text-sm leading-relaxed text-gray-700 bg-[#F8FAF7] rounded-xl border border-[#E5E7EB] p-4">
+        <p className="text-sm leading-relaxed text-gray-700 bg-[#F8F6EE] rounded-xl border border-[#E6E2D3] p-4">
           {advisorySummary}
         </p>
       )}
@@ -100,7 +100,7 @@ export default function DiagnosisResult({ result }) {
         </div>
       )}
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-[#D97706]/35 bg-[#FFFBEB] px-4 py-3 text-xs leading-relaxed text-[#92400e]">
+      <div className="flex items-start gap-2.5 rounded-xl border border-[#F3DFA6] border-l-4 border-l-[#D97706] bg-[#FEF6E0] px-4 py-3 text-xs leading-relaxed text-[#92400E]">
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#D97706]" />
         <p>{result.disclaimer}</p>
       </div>

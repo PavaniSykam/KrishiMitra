@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FileSearch, Loader2, Search } from 'lucide-react'
-import { useLanguage } from '../contexts/LanguageContext'
+import { Loader2, Search } from 'lucide-react'
+import cardReportsImg from '../assets/card-reports.png'
+import {
+  localizeCropName,
+  localizeIssueText,
+  useLanguage,
+} from '../contexts/LanguageContext'
 import { fetchReports } from '../services/reportService'
 import { CROP_OPTIONS } from '../services/diagnosisService'
 import ConfidenceIndicator from '../components/diagnosis/ConfidenceIndicator'
@@ -22,7 +27,7 @@ export default function Reports() {
         if (active) setReports(data)
       })
       .catch(() => {
-        if (active) setError('Unable to load crop health reports.')
+        if (active) setError(t.reports.loadError)
       })
       .finally(() => {
         if (active) setIsLoading(false)
@@ -53,7 +58,7 @@ export default function Reports() {
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 flex flex-col sm:flex-row gap-3">
+      <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -80,19 +85,21 @@ export default function Reports() {
       </div>
 
       {/* Content */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden">
+      <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs overflow-hidden">
         {isLoading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-2 text-gray-600">
             <Loader2 className="h-7 w-7 animate-spin text-[#166534]" />
-            <p className="text-sm">Loading reports...</p>
+            <p className="text-sm">{t.reports.loading}</p>
           </div>
         ) : error ? (
           <div className="py-12 px-6 text-center text-sm text-red-700">{error}</div>
         ) : filteredReports.length === 0 ? (
           <div className="py-14 px-6 text-center">
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAF7] text-gray-500 mb-3">
-              <FileSearch className="h-6 w-6" />
-            </span>
+            <img
+              src={cardReportsImg}
+              alt={t.reports.emptyTitle}
+              className="w-28 h-28 object-contain mx-auto mb-3"
+            />
             <h2 className="text-base font-bold text-gray-900">{t.reports.emptyTitle}</h2>
             <p className="mt-1 text-sm text-gray-600">{t.reports.emptyDesc}</p>
           </div>
@@ -102,7 +109,7 @@ export default function Reports() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F8FAF7] border-b border-[#E5E7EB] text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <tr className="bg-[#F8F6EE] border-b border-[#E6E2D3] text-xs font-semibold uppercase tracking-wide text-gray-500">
                     <th className="px-5 py-3.5">{t.reports.colId}</th>
                     <th className="px-5 py-3.5">{t.reports.colCrop}</th>
                     <th className="px-5 py-3.5">{t.reports.colDate}</th>
@@ -111,15 +118,19 @@ export default function Reports() {
                     <th className="px-5 py-3.5 text-right">{t.reports.colAction}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB] text-sm">
+                <tbody className="divide-y divide-[#E6E2D3]/80 text-sm">
                   {filteredReports.map((report) => (
-                    <tr key={report.id} className="hover:bg-[#F8FAF7]/70 transition-colors">
+                    <tr key={report.id} className="hover:bg-[#F8F6EE]/70 transition-colors">
                       <td className="px-5 py-4 font-mono text-xs font-semibold text-gray-700">
                         {report.id}
                       </td>
-                      <td className="px-5 py-4 font-semibold text-gray-900">{report.cropName}</td>
+                      <td className="px-5 py-4 font-semibold text-gray-900">
+                        {localizeCropName(report.cropName, language)}
+                      </td>
                       <td className="px-5 py-4 text-gray-600 whitespace-nowrap">{report.date}</td>
-                      <td className="px-5 py-4 text-gray-800">{report.issue}</td>
+                      <td className="px-5 py-4 text-gray-800">
+                        {localizeIssueText(report.issue, language)}
+                      </td>
                       <td className="px-5 py-4">
                         <ConfidenceIndicator value={report.confidence} compact />
                       </td>
@@ -139,11 +150,15 @@ export default function Reports() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-mono text-gray-500">{report.id}</p>
-                      <h3 className="text-sm font-bold text-gray-900 mt-0.5">{report.cropName}</h3>
+                      <h3 className="text-sm font-bold text-gray-900 mt-0.5">
+                        {localizeCropName(report.cropName, language)}
+                      </h3>
                     </div>
                     <ConfidenceIndicator value={report.confidence} compact />
                   </div>
-                  <p className="text-sm text-gray-800">{report.issue}</p>
+                  <p className="text-sm text-gray-800">
+                    {localizeIssueText(report.issue, language)}
+                  </p>
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-xs text-gray-500">{report.date}</span>
                     <ReportDownload report={report} />

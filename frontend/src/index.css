@@ -1,15 +1,29 @@
 @import "tailwindcss";
 
+:root {
+  --color-sidebar: #143A26;
+  --color-sidebar-active: #2A5C40;
+  --color-canvas: #F8F6EE;
+  --color-surface: #FFFFFF;
+  --color-border: #E6E2D3;
+  --color-primary: #1B4332;
+  --color-primary-hover: #143326;
+  --color-advisory-bg: #FEF6E0;
+  --color-advisory-border: #D97706;
+}
+
 @theme {
-  --color-cream: #f8faf7;
-  --color-forest: #166534;
-  --color-forest-hover: #14532d;
-  --color-forest-light: #dcfce7;
-  --color-forest-subtle: #f0fdf4;
-  --color-amber-accent: #d97706;
-  --color-amber-light: #fef3c7;
-  --color-amber-subtle: #fffbeb;
-  --color-border-subtle: #e5e7eb;
+  --color-cream: #F8F6EE;
+  --color-sidebar: #143A26;
+  --color-sidebar-active: #2A5C40;
+  --color-forest: #1B4332;
+  --color-forest-hover: #143326;
+  --color-leaf: #2D6A4F;
+  --color-forest-light: #E9F2EC;
+  --color-border-subtle: #E6E2D3;
+  --color-border-hover: #C5BEA5;
+  --color-amber-accent: #D97706;
+  --color-amber-surface: #FEF6E0;
 }
 
 @layer base {
@@ -21,8 +35,8 @@
   }
 
   body {
-    background-color: #f8faf7;
-    color: #111827;
+    background-color: var(--color-canvas);
+    color: #1C241E;
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Telugu', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

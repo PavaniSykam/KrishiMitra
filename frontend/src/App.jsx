@@ -14,7 +14,7 @@ import Profile from './pages/Profile'
 
 function AppShell({ children }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAF7] text-[#111827]">
+    <div className="min-h-screen flex flex-col bg-[#F8F6EE] text-[#1C241E]">
       <Navbar />
       <div className="flex flex-1 min-h-0">
         <Sidebar />

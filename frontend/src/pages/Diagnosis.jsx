@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2, ScanSearch } from 'lucide-react'
+import cardDiagnoseImg from '../assets/card-diagnose.png'
 import { useLanguage } from '../contexts/LanguageContext'
 import { analyzeCrop } from '../services/diagnosisService'
 import { addReportFromDiagnosis } from '../services/reportService'
@@ -77,7 +78,7 @@ export default function Diagnosis() {
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* Left column: Upload & Form */}
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-5">
+        <section className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-5 sm:p-6 space-y-5">
           <div>
             <h2 className="text-sm font-semibold text-gray-900 mb-2">{t.diagnosis.uploadLabel}</h2>
             {!imageFile ? (
@@ -116,7 +117,7 @@ export default function Diagnosis() {
             type="button"
             onClick={handleAnalyze}
             disabled={isAnalyzing}
-            className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[#166534] text-sm sm:text-base font-semibold text-white hover:bg-[#14532d] transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] text-sm sm:text-base font-semibold text-white hover:bg-[#143326] transition-colors duration-150 cursor-pointer disabled:opacity-60"
           >
             {isAnalyzing ? (
               <>
@@ -135,20 +136,20 @@ export default function Diagnosis() {
         {/* Right column: Result / Empty State */}
         <section>
           {isAnalyzing ? (
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-10 text-center space-y-3">
-              <Loader2 className="h-10 w-10 text-[#166534] animate-spin mx-auto" />
+            <div className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs p-10 text-center space-y-3">
+              <Loader2 className="h-10 w-10 text-[#1B4332] animate-spin mx-auto" />
               <h2 className="text-base font-bold text-gray-900">{t.diagnosis.analyzing}</h2>
-              <p className="text-sm text-gray-600">
-                Checking leaf patterns and preparing preliminary guidance...
-              </p>
+              <p className="text-sm text-gray-600">{t.diagnosis.analyzingDesc}</p>
             </div>
           ) : result ? (
             <DiagnosisResult result={result} />
           ) : (
-            <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-10 sm:p-12 text-center">
-              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F0FDF4] text-[#166534] mb-4">
-                <ScanSearch className="h-7 w-7" />
-              </span>
+            <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white p-10 sm:p-12 text-center">
+              <img
+                src={cardDiagnoseImg}
+                alt={t.diagnosis.emptyTitle}
+                className="w-32 h-32 object-contain mx-auto mb-4"
+              />
               <h2 className="text-base font-bold text-gray-900">{t.diagnosis.emptyTitle}</h2>
               <p className="mt-1.5 text-sm text-gray-600 max-w-sm mx-auto leading-relaxed">
                 {t.diagnosis.emptyDesc}

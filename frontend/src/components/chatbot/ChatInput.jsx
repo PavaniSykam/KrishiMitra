@@ -21,7 +21,7 @@ export default function ChatInput({
   }
 
   return (
-    <div className="border-t border-[#E5E7EB] bg-white px-3 sm:px-5 py-3">
+    <div className="border-t border-[#E5E7E0] bg-white px-3 sm:px-5 py-3">
       {(!isVoiceSupported || voiceError) && (
         <div className="mb-2 flex items-center gap-2 rounded-lg border border-[#D97706]/30 bg-[#FFFBEB] px-3 py-1.5 text-xs font-medium text-[#92400e]">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
@@ -55,7 +55,7 @@ export default function ChatInput({
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#166534] px-4 sm:px-5 text-sm font-semibold text-white hover:bg-[#14532d] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 sm:px-5 text-sm font-semibold text-white hover:bg-[#143326] transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           aria-label={t.chatbot.send}
         >
           <Send className="h-4 w-4" />

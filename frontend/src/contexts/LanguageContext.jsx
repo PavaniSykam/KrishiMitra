@@ -6,6 +6,16 @@ const TRANSLATIONS = {
   en: {
     brand: 'KrishiMitra',
     tagline: 'AI Agricultural Assistant',
+    common: {
+      open: 'Open',
+      back: 'Back',
+      close: 'Close',
+      save: 'Save',
+      cancel: 'Cancel',
+      loading: 'Loading...',
+      thinking: 'Thinking...',
+      generatingPdf: 'Generating PDF...',
+    },
     nav: {
       home: 'Home',
       diagnosis: 'Diagnose Crop',
@@ -26,6 +36,7 @@ const TRANSLATIONS = {
       reportsDesc: 'Review past analyses, filter by crop, and download reports.',
       recentActivity: 'Recent Activity',
       viewAllReports: 'View all reports',
+      noRecentReports: 'No recent reports yet.',
       disclaimerTitle: 'Advisory Notice',
       disclaimerBody:
         'AI-generated results are for guidance only and are not guaranteed diagnoses. Always consult a local agricultural officer or KVK expert before applying treatments.',
@@ -39,6 +50,7 @@ const TRANSLATIONS = {
       symptomsPlaceholder: 'e.g., yellow spots on lower leaves, curling edges, dry tips...',
       analyzeBtn: 'Analyze Crop',
       analyzing: 'Analyzing image...',
+      analyzingDesc: 'Checking leaf patterns and preparing preliminary guidance...',
       emptyTitle: 'Ready for Analysis',
       emptyDesc: 'Upload a crop photo on the left and click "Analyze Crop" to view preliminary guidance here.',
       downloadPdf: 'Download PDF Report',
@@ -75,6 +87,8 @@ const TRANSLATIONS = {
       download: 'Download PDF',
       emptyTitle: 'No matching reports',
       emptyDesc: 'Try clearing your search filter or run a new crop diagnosis.',
+      loading: 'Loading reports...',
+      loadError: 'Unable to load crop health reports.',
     },
     profile: {
       title: 'Farmer Profile',
@@ -115,6 +129,16 @@ const TRANSLATIONS = {
   te: {
     brand: 'కృషిమిత్ర',
     tagline: 'AI వ్యవసాయ సహాయకుడు',
+    common: {
+      open: 'తెరవండి',
+      back: 'వెనుకకు',
+      close: 'మూసివేయండి',
+      save: 'సేవ్ చేయండి',
+      cancel: 'రద్దు చేయండి',
+      loading: 'లోడ్ అవుతోంది...',
+      thinking: 'ఆలోచిస్తోంది...',
+      generatingPdf: 'PDF తయారవుతోంది...',
+    },
     nav: {
       home: 'హోమ్',
       diagnosis: 'పంట నిర్ధారణ',
@@ -135,6 +159,7 @@ const TRANSLATIONS = {
       reportsDesc: 'గత విశ్లేషణలను చూడండి, పంట వారీగా వెతకండి, నివేదికలను డౌన్‌లోడ్ చేయండి.',
       recentActivity: 'ఇటీవలి కార్యకలాపాలు',
       viewAllReports: 'అన్ని నివేదికలు చూడండి',
+      noRecentReports: 'ఇంకా ఇటీవలి నివేదికలు లేవు.',
       disclaimerTitle: 'సలహా గమనిక',
       disclaimerBody:
         'AI ఫలితాలు ప్రాథమిక మార్గదర్శకత్వం మాత్రమే, ఇవి ఖచ్చితమైన నిర్ధారణలు కావు. మందులు వాడే ముందు స్థానిక వ్యవసాయ అధికారి లేదా KVK నిపుణుడిని సంప్రదించండి.',
@@ -148,6 +173,7 @@ const TRANSLATIONS = {
       symptomsPlaceholder: 'ఉదా: కింది ఆకులపై పసుపు మచ్చలు, ముడుచుకున్న అంచులు...',
       analyzeBtn: 'పంటను విశ్లేషించండి',
       analyzing: 'ఫోటో విశ్లేషిస్తోంది...',
+      analyzingDesc: 'ఆకు లక్షణాలను పరిశీలించి ప్రాథమిక మార్గదర్శకత్వాన్ని సిద్ధం చేస్తోంది...',
       emptyTitle: 'విశ్లేషణకు సిద్ధం',
       emptyDesc: 'ఎడమ వైపు పంట ఫోటోను అప్‌లోడ్ చేసి "పంటను విశ్లేషించండి" బటన్ నొక్కండి.',
       downloadPdf: 'PDF నివేదిక డౌన్‌లోడ్',
@@ -184,6 +210,8 @@ const TRANSLATIONS = {
       download: 'PDF డౌన్‌లోడ్',
       emptyTitle: 'నివేదికలు కనిపించలేదు',
       emptyDesc: 'సెర్చ్ ఫిల్టర్ మార్చి చూడండి లేదా కొత్త పంట నిర్ధారణ చేయండి.',
+      loading: 'నివేదికలు లోడ్ అవుతున్నాయి...',
+      loadError: 'పంట ఆరోగ్య నివేదికలను లోడ్ చేయలేకపోయాము.',
     },
     profile: {
       title: 'రైతు ప్రొఫైల్',
@@ -221,6 +249,31 @@ const TRANSLATIONS = {
       advisory: 'ప్రాథమిక మార్గదర్శకత్వం మాత్రమే — నిర్ధారణ కోసం స్థానిక వ్యవసాయ నిపుణులను సంప్రదించండి.',
     },
   },
+}
+
+export const CROP_NAME_TE = {
+  Rice: 'వరి',
+  Tomato: 'టమాటా',
+  Chili: 'మిరప',
+  Cotton: 'పత్తి',
+  Maize: 'మొక్కజొన్న',
+  Groundnut: 'వేరుశనగ',
+  Other: 'ఇతర పంట',
+}
+
+export const KNOWN_ISSUE_TE = {
+  'Preliminary stub result - AI analysis pending':
+    'ప్రాథమిక ఫలితం - AI విశ్లేషణ పెండింగ్‌లో ఉంది',
+}
+
+export function localizeCropName(cropName, language) {
+  if (language !== 'te' || !cropName) return cropName
+  return CROP_NAME_TE[cropName] || cropName
+}
+
+export function localizeIssueText(issue, language) {
+  if (language !== 'te' || !issue) return issue
+  return KNOWN_ISSUE_TE[issue] || issue
 }
 
 const LanguageContext = createContext(null)
