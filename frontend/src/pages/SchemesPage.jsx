@@ -1,13 +1,33 @@
 import { useMemo, useState } from 'react'
-import { Landmark, Search } from 'lucide-react'
+import { Info, Landmark, Loader2, MessageSquareText, Search, Send } from 'lucide-react'
 import { useLanguage } from '../contexts/LanguageContext'
 import { SCHEMES_DATA, SCHEME_CATEGORIES } from '../data/schemesData'
+import { askSchemesChat } from '../services/schemesService'
 import SchemeCard from '../components/schemes/SchemeCard'
 
 export default function SchemesPage() {
   const { language } = useLanguage()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
+  const [schemeQuestion, setSchemeQuestion] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [schemeReply, setSchemeReply] = useState(null)
+  const [schemeError, setSchemeError] = useState('')
+
+  const handleAskSchemes = async (e) => {
+    e.preventDefault()
+    setSchemeError('')
+    setSchemeReply(null)
+    setAsking(true)
+    try {
+      const res = await askSchemesChat(schemeQuestion, language)
+      setSchemeReply(res)
+    } catch (err) {
+      setSchemeError(err?.message || 'Unable to process your question right now.')
+    } finally {
+      setAsking(false)
+    }
+  }
 
   const filteredSchemes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -105,6 +125,58 @@ export default function SchemesPage() {
           ))}
         </div>
       )}
+
+      {/* Ask Schemes AI (POST /schemes/chat) */}
+      <section className="rounded-2xl border border-[#E6E2D3] bg-[#FAFAF5] shadow-xs p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <MessageSquareText className="h-5 w-5 text-[#1B4332]" />
+          <h2 className="text-base font-bold text-[#143A26]">
+            {language === 'te' ? 'పథకాలపై AI ను అడగండి' : 'Ask Schemes Assistant'}
+          </h2>
+        </div>
+
+        <form onSubmit={handleAskSchemes} className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={schemeQuestion}
+            onChange={(e) => setSchemeQuestion(e.target.value)}
+            placeholder={
+              language === 'te'
+                ? 'ఉదా: PM-KISAN అర్హతలు ఏమిటి?'
+                : 'e.g., Who is eligible for PM-KISAN or PMFBY?'
+            }
+            disabled={asking}
+            className="flex-1 h-11 rounded-xl border border-[#E6E2D3] bg-white px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1B4332]/25 focus:border-[#1B4332]"
+          />
+          <button
+            type="submit"
+            disabled={asking}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 text-sm font-semibold text-white hover:bg-[#143326] transition-colors duration-150 cursor-pointer disabled:opacity-60"
+          >
+            {asking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <span>{language === 'te' ? 'అడగండి' : 'Ask'}</span>
+          </button>
+        </form>
+
+        {schemeError && (
+          <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+            {schemeError}
+          </p>
+        )}
+
+        {schemeReply && (
+          <div
+            className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm leading-relaxed ${
+              schemeReply.isStub
+                ? 'border-[#DBEAFE] bg-[#EFF6FF] text-[#1E3A8A]'
+                : 'border-[#D1FADF] bg-[#ECFDF3] text-[#143A26]'
+            }`}
+          >
+            <Info className="h-4 w-4 shrink-0 mt-0.5" />
+            <p>{schemeReply.message}</p>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

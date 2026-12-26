@@ -1,4 +1,4 @@
-import { USER_STORAGE_KEY, apiRequest } from './api'
+import { USER_STORAGE_KEY, apiRequest, getAuthToken } from './api'
 
 const INITIAL_REPORTS = []
 
@@ -16,6 +16,45 @@ function getActiveUserId() {
 
 function getReportsStorageKey(userId) {
   return `krishimitra_reports_${userId || getActiveUserId() || 'guest'}`
+}
+
+function formatDate(isoOrDate) {
+  if (!isoOrDate) return new Date().toISOString().split('T')[0]
+  const raw = String(isoOrDate)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw
+  return d.toISOString().split('T')[0]
+}
+
+function mapHistoryItemToReport(item) {
+  const diseases = Array.isArray(item?.possible_diseases)
+    ? item.possible_diseases.filter(Boolean).map(String)
+    : []
+  const symptoms = Array.isArray(item?.visible_symptoms)
+    ? item.visible_symptoms.filter(Boolean).map(String)
+    : []
+  const primaryDisease = diseases[0] || item?.issue || item?.condition || '—'
+  const advisory = item?.advisory_summary || item?.summary || ''
+
+  return {
+    id: item?.record_id || item?.id || `KM-${Date.now()}`,
+    record_id: item?.record_id || item?.id || '',
+    cropName: item?.crop_name || item?.cropName || item?.crop || 'Crop',
+    growthStage: item?.growth_stage || item?.growthStage || '',
+    date: formatDate(item?.created_at || item?.date),
+    issue: primaryDisease,
+    confidence: typeof item?.confidence === 'number' ? item.confidence : 0,
+    imageQuality: item?.image_quality || item?.image_metadata?.quality || '',
+    imageMetadata: item?.image_metadata || null,
+    thumbnail: item?.thumbnail || '', // Raw image bytes are not stored in MongoDB
+    summary: advisory,
+    visible_symptoms: symptoms,
+    possible_diseases: diseases.length > 0 ? diseases : [primaryDisease].filter(Boolean),
+    preventive_advice: advisory,
+    sources: Array.isArray(item?.sources) ? item.sources : [],
+    language: item?.language || 'en',
+  }
 }
 
 function loadReports(userId) {
@@ -40,11 +79,54 @@ function saveReports(list, userId) {
 }
 
 /**
- * Backend-ready data fetcher for the active user's saved crop diagnosis reports.
- * Swap the body with `apiRequest('/reports', { method: 'GET', auth: true })` once the endpoint is live.
+ * Fetches a single history record by ID: GET /history/{record_id} (authenticated).
  */
-export async function getUserReports(userId) {
-  return loadReports(userId)
+export async function getHistoryRecordById(recordId) {
+  const data = await apiRequest(`/history/${encodeURIComponent(recordId)}`, {
+    method: 'GET',
+    auth: true,
+  })
+  return mapHistoryItemToReport(data)
+}
+
+/**
+ * Authenticated fetcher for GET /history?limit=20&skip=0.
+ * Falls back to user-scoped localStorage for guests or when offline.
+ */
+export async function getUserReports(userId, { limit = 20, skip = 0 } = {}) {
+  const token = getAuthToken()
+  if (!token) {
+    return loadReports(userId)
+  }
+
+  try {
+    const params = new URLSearchParams({
+      limit: String(limit),
+      skip: String(skip),
+    })
+    const data = await apiRequest(`/history?${params.toString()}`, {
+      method: 'GET',
+      auth: true,
+    })
+    const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+    const mapped = items.map(mapHistoryItemToReport)
+    saveReports(mapped, userId)
+    return mapped
+  } catch (err) {
+    if (err?.status === 401) {
+      const authErr = new Error('Please sign in again to view your saved history.')
+      authErr.status = 401
+      throw authErr
+    }
+    if (err?.status === 503) {
+      const dbErr = new Error('History database is temporarily unavailable. Showing cached reports.')
+      dbErr.status = 503
+      dbErr.fallbackItems = loadReports(userId)
+      throw dbErr
+    }
+    // Graceful fallback to local cached reports on unexpected network error
+    return loadReports(userId)
+  }
 }
 
 export async function fetchReports(userId) {
@@ -66,7 +148,8 @@ export function addReportFromDiagnosis(diagnosis, userId) {
     summary: diagnosis.advisorySummary || diagnosis.summary || '',
     visible_symptoms: diagnosis.visibleSymptoms || [],
     possible_diseases: diagnosis.possibleDiseases || [diagnosis.condition].filter(Boolean),
-    preventive_advice: diagnosis.preventiveAdvice || diagnosis.advisorySummary || diagnosis.summary || '',
+    preventive_advice:
+      diagnosis.preventiveAdvice || diagnosis.advisorySummary || diagnosis.summary || '',
     sources: diagnosis.sources || [],
     language: diagnosis.language || 'en',
   }

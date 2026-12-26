@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CheckCircle2, CloudSun, Loader2, MapPin } from 'lucide-react'
 import { localizeCropName, useLanguage } from '../../contexts/LanguageContext'
-import { AP_LOCATIONS, buildCropAlerts, fetchOpenMeteoWeather } from './WeatherAlerts'
+import { AP_LOCATIONS, buildCropAlerts } from './WeatherAlerts'
+import { fetchBackendWeather } from '../../services/weatherService'
 
 export default function WeatherSummaryCard({ crop = 'Tomato' }) {
   const { language } = useLanguage()
@@ -17,7 +18,7 @@ export default function WeatherSummaryCard({ crop = 'Tomato' }) {
     setIsLoading(true)
     setHasError(false)
 
-    fetchOpenMeteoWeather(location, language)
+    fetchBackendWeather(location.name.en, language)
       .then((data) => {
         if (active) setWeather(data)
       })
@@ -48,7 +49,7 @@ export default function WeatherSummaryCard({ crop = 'Tomato' }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 text-sm font-bold text-[#143A26]">
               <MapPin className="h-3.5 w-3.5 text-[#2D6A4F]" />
-              {location.name[language] || location.name.en}
+              {weather?.locationName || location.name[language] || location.name.en}
             </span>
 
             {isLoading ? (

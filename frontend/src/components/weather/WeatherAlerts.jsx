@@ -13,6 +13,7 @@ import {
   Wind,
 } from 'lucide-react'
 import { localizeCropName, useLanguage } from '../../contexts/LanguageContext'
+import { fetchBackendWeather } from '../../services/weatherService'
 
 export const AP_LOCATIONS = [
   { id: 'vijayawada', name: { en: 'Vijayawada', te: 'విజయవాడ' }, lat: 16.5062, lon: 80.648 },
@@ -346,10 +347,10 @@ export default function WeatherAlerts({ crop: initialCrop = 'Tomato', language: 
     setIsLoading(true)
     setError('')
     try {
-      const result = await fetchOpenMeteoWeather(selectedLocation, language)
+      const result = await fetchBackendWeather(selectedLocation.name.en, language)
       setWeather(result)
-    } catch {
-      setError(copy.errorBody)
+    } catch (err) {
+      setError(err?.message || copy.errorBody)
     } finally {
       setIsLoading(false)
     }
@@ -588,6 +589,19 @@ export default function WeatherAlerts({ crop: initialCrop = 'Tomato', language: 
                 </span>
               )}
             </div>
+
+            {weather?.advisoryNotes?.length > 0 && (
+              <div className="rounded-xl border border-[#E6E2D3] bg-white p-3.5 space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  {language === 'te' ? 'బ్యాకెండ్ సలహా గమనికలు' : 'Server Advisory Notes'}
+                </p>
+                <ul className="list-disc list-inside text-xs text-gray-700 space-y-1">
+                  {weather.advisoryNotes.map((note, idx) => (
+                    <li key={idx}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
       </div>

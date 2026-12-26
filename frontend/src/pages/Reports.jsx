@@ -24,6 +24,7 @@ export default function Reports() {
   const [reports, setReports] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [errorStatus, setErrorStatus] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [cropFilter, setCropFilter] = useState('All')
   const [activeTab, setActiveTab] = useState('list') // 'list' | 'compare'
@@ -32,12 +33,19 @@ export default function Reports() {
   useEffect(() => {
     let active = true
     setIsLoading(true)
+    setError('')
+    setErrorStatus(null)
     getUserReports()
       .then((data) => {
         if (active) setReports(data)
       })
-      .catch(() => {
-        if (active) setError(t.reports.loadError)
+      .catch((err) => {
+        if (!active) return
+        setErrorStatus(err?.status || null)
+        setError(err?.message || t.reports.loadError)
+        if (Array.isArray(err?.fallbackItems)) {
+          setReports(err.fallbackItems)
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false)
@@ -243,6 +251,27 @@ export default function Reports() {
             </div>
           )}
 
+          {/* 503 DB Warning / 401 Auth Prompt Banner */}
+          {error && (errorStatus === 503 || errorStatus === 401) && (
+            <div
+              className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm ${
+                errorStatus === 401
+                  ? 'border-red-200 bg-red-50 text-red-900'
+                  : 'border-[#F3DFA6] bg-[#FEF6E0] text-[#92400E]'
+              }`}
+            >
+              <span className="font-medium">{error}</span>
+              {errorStatus === 401 && (
+                <Link
+                  to="/login"
+                  className="inline-flex h-8 items-center rounded-lg bg-[#1B4332] px-3 text-xs font-semibold text-white hover:bg-[#143326]"
+                >
+                  {language === 'te' ? 'లాగిన్' : 'Sign In'}
+                </Link>
+              )}
+            </div>
+          )}
+
           {/* Reports Content */}
           <div className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs overflow-hidden">
             {isLoading ? (
@@ -250,7 +279,7 @@ export default function Reports() {
                 <Loader2 className="h-7 w-7 animate-spin text-[#1B4332]" />
                 <p className="text-sm">{t.reports.loading}</p>
               </div>
-            ) : error ? (
+            ) : error && errorStatus !== 503 && errorStatus !== 401 ? (
               <div className="py-12 px-6 text-center text-sm text-red-700">{error}</div>
             ) : filteredReports.length === 0 ? (
               <div className="py-14 px-6 text-center">
