@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "krishimitra-ai"
+version = "0.1.0"
+description = "KrishiMitra Phase 1 AI & RAG services (Vision Diagnosis, Multimodal Analysis, RAG Advisory, Whisper Voice, Report Payload)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "groq>=0.18.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+    "tenacity>=8.2.0",
+    "Pillow>=10.0.0",
+    "numpy>=1.26.0",
+    "pypdf>=5.0.0",
+    "scikit-learn>=1.4.0",
+    "faiss-cpu>=1.8.0",
+    "joblib>=1.3.0",
+]
+
+[project.optional-dependencies]
+observability = ["langfuse>=2.50.0"]
+api = ["fastapi>=0.115.0", "python-multipart>=0.0.9"]
+dev = ["pytest>=8.0.0", "reportlab>=4.0.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["ai_service/tests"]
+addopts = "-ra"
+
+[tool.pyrefly]
+search-path = ["backend"]

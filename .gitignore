@@ -1,8 +1,23 @@
+﻿# Python
 .env
 .venv/
 venv/
 __pycache__/
 *.pyc
-node_modules/
+*.pyo
+.pytest_cache/
+*.egg-info/
 dist/
+build/
+
+# Node / Frontend
+node_modules/
+
+# Generated RAG indexes & local uploads
+ai_service/index_store/
+indexes/
+*.faiss
+*.joblib
+
+# OS / Editor
 .DS_Store

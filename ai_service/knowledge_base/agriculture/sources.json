@@ -1,0 +1,82 @@
+[
+  {
+    "crop": "tomato",
+    "filename": "tomato/icar_nriipm_tomato_ipm_approaches.pdf",
+    "title": "Integrated Pest Management approaches against major insect pests and diseases of Tomato",
+    "institution": "ICAR-National Research Centre for Integrated Pest Management (NRIIPM/NCIPM), New Delhi",
+    "publication_date": "February 2023",
+    "language": "en",
+    "pages": 2,
+    "size_bytes": 381407,
+    "source_url": "https://nriipm.res.in/NCIPMPDFs/FOLDERS/tomato_1_.pdf",
+    "index_page": "https://nriipm.res.in/extension-folders.aspx",
+    "verified_topics": [
+      "Tomato Fruit borer (Helicoverpa armigera)",
+      "Serpentine leaf miner (Liriomyza trifolii)",
+      "Whitefly (Bemisia tabaci)",
+      "Early blight (Alternaria solani)",
+      "Late blight (Phytophthora infestans)",
+      "Tomato leaf curl disease (ToLCV)",
+      "Sticky/pheromone/light traps, barrier crops, marigold trap crop, mulching"
+    ]
+  },
+  {
+    "crop": "tomato",
+    "filename": "tomato/icar_nriipm_tomato_cabbage_ipm_strategies.pdf",
+    "title": "IPM Strategies for Tomato and Cabbage",
+    "institution": "National Centre for Integrated Pest Management (ICAR), New Delhi",
+    "publication_date": "2007",
+    "language": "en",
+    "pages": 2,
+    "size_bytes": 1732070,
+    "source_url": "https://nriipm.res.in/NCIPMPDFs/Publication/TomatoCabbage_eng_.pdf",
+    "index_page": "https://nriipm.res.in/extension-folders.aspx",
+    "note": "Also covers Cabbage; minor shadow-doubled heading text on a few display titles while body text extracts cleanly.",
+    "verified_topics": [
+      "Tomato fruit borer, mealy bugs, leaf miner",
+      "Natural enemies and IPM strategies",
+      "Resistant/tolerant tomato varieties"
+    ]
+  },
+  {
+    "crop": "chilli",
+    "filename": "chilli/icar_nriipm_chilli_ipm_english.pdf",
+    "title": "Integrated Pest Management in Chilli",
+    "institution": "ICAR-National Research Centre for Integrated Pest Management (NRIIPM/NCIPM), New Delhi",
+    "publication_date": "February 2023",
+    "language": "en",
+    "pages": 2,
+    "size_bytes": 773239,
+    "source_url": "https://nriipm.res.in/NCIPMPDFs/FOLDERS/chilienglish_.pdf",
+    "index_page": "https://nriipm.res.in/extension-folders.aspx",
+    "verified_topics": [
+      "Fusarium wilt",
+      "Die-back and anthracnose",
+      "Thrips (Scirtothrips dorsalis)",
+      "Black thrip (Thrips parvispinus)",
+      "Mite (Polyphagotarsonemus latus)",
+      "Whitefly (Bemisia tabaci)",
+      "Gall midge (Asphondylia capsici)",
+      "Fruit borer (Helicoverpa armigera)",
+      "Major IPM interventions for chilli"
+    ]
+  },
+  {
+    "crop": "cotton",
+    "filename": "cotton/icar_nriipm_cotton_pbw_tech_bulletin.pdf",
+    "title": "Cotton IPM technology with major focus on the management of pink bollworm (Pectinophora gossypiella)",
+    "institution": "ICAR-National Research Institute for Integrated Pest Management (NRIIPM/NCIPM), New Delhi",
+    "publication_date": "2024 (ICAR-CS-NCIPM-TECHNOLOGY-2024-033)",
+    "language": "en",
+    "pages": 1,
+    "size_bytes": 3373758,
+    "source_url": "https://nriipm.res.in/NCIPMPDFs/Technology/CottonPinkBollworm.pdf",
+    "index_page": "https://nriipm.res.in/",
+    "verified_topics": [
+      "Cotton pink bollworm (Pectinophora gossypiella)",
+      "Refugia, clean cultivation, barrier crops (bajra/maize/sorghum), cowpea intercrop",
+      "2% DAP and potassium nitrate foliar application at flowering",
+      "Pheromone traps for monitoring/mass trapping"
+    ]
+  }
+]
