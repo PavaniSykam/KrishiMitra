@@ -21,34 +21,34 @@ VISION_MODEL = "qwen/qwen3.8-27b"
 
 def analyze_crop_image(image_path: str):
 
-    image_path = Path(image_path)
+    path = Path(image_path)
 
     # Check image existence
-    if not image_path.exists():
+    if not path.exists():
         raise FileNotFoundError("Image file not found")
 
     # Check supported image format
     allowed_formats = [".jpg", ".jpeg", ".png", ".webp"]
 
-    if image_path.suffix.lower() not in allowed_formats:
+    if path.suffix.lower() not in allowed_formats:
         raise ValueError("Unsupported image format")
 
     # Check image size (maximum 20 MB)
-    if image_path.stat().st_size > 20 * 1024 * 1024:
+    if path.stat().st_size > 20 * 1024 * 1024:
         raise ValueError("Image size must be below 20 MB")
 
     # Validate image readability
     try:
-        with Image.open(image_path) as image:
+        with Image.open(path) as image:
             image.verify()
     except Exception:
         raise ValueError("Invalid or corrupted image")
 
     # Encode image into Base64
-    with open(image_path, "rb") as file:
+    with open(path, "rb") as file:
         encoded_image = base64.b64encode(file.read()).decode("utf-8")
 
-    extension = image_path.suffix.lower()
+    extension = path.suffix.lower()
 
     mime_types = {
         ".jpg": "image/jpeg",

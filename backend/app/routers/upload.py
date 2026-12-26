@@ -1,22 +1,68 @@
+import logging
+import os
+import re
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.schemas.phase1 import UploadResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Upload"])
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png"}
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
 def _normalize_crop_name(crop_type: str) -> str:
-    """Match frontend crop names (e.g. 'Chili') to ai_service KB names ('chilli')."""
+    """Match frontend crop names (e.g. 'Chili') to KB names ('chilli')."""
     cleaned = crop_type.strip().lower()
     if cleaned == "chili":
         return "chilli"
     return cleaned
+
+
+def _parse_confidence(analysis_text: str) -> float:
+    """Map Low/Medium/High confidence mentions from vision output to [0.0, 1.0]."""
+    match = re.search(
+        r"confidence(?:\s+level)?\s*[:\-]\s*\*?\*?(low|medium|high)\b",
+        analysis_text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return 0.0
+    level = match.group(1).lower()
+    return {"low": 0.3, "medium": 0.6, "high": 0.85}.get(level, 0.0)
+
+
+def _extract_possible_diseases(analysis_text: str, lang: str) -> list[str]:
+    """Extract the possible disease/condition line when formatted as a numbered section."""
+    match = re.search(
+        r"(?:3\.\s*)?(?:\*\*)?possible\s+disease(?:\s+or\s+condition)?(?:\*\*)?\s*[:\-]\s*(.+)",
+        analysis_text,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        candidate = match.group(1).strip(" *-\t")
+        if candidate:
+            return [candidate]
+    return (
+        ["ప్రాథమిక AI విశ్లేషణ సారాంశాన్ని చూడండి"]
+        if lang == "te"
+        else ["See advisory summary for preliminary assessment"]
+    )
+
+
+def _infer_image_quality(analysis_text: str) -> str:
+    lowered = analysis_text.lower()
+    if any(word in lowered for word in ("unclear", "blurry", "out of focus", "too dark", "low quality")):
+        return "poor"
+    return "good"
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -25,9 +71,9 @@ async def upload_crop_image(
     crop_type: str = Form(...),
     growth_stage: Optional[str] = Form(default=None),
     symptoms: Optional[str] = Form(default=None),
-    language: str = Form(default="en"),  # <-- Added for en / te support
+    language: str = Form(default="en"),
 ) -> UploadResponse:
-    """Accept a crop image, metadata, and language; return AI or fallback analysis."""
+    """Accept a crop image and metadata, then run AI vision diagnosis."""
     filename = file.filename or ""
     extension = Path(filename).suffix.lower()
     content_type = (file.content_type or "").lower()
@@ -44,6 +90,11 @@ async def upload_crop_image(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded image file is empty.",
         )
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Image size must be below 20 MB.",
+        )
 
     display_crop = crop_type.strip()
     kb_crop = _normalize_crop_name(display_crop)
@@ -52,44 +103,73 @@ async def upload_crop_image(
     parsed_symptoms = (
         [item.strip() for item in symptoms.split(",") if item.strip()]
         if symptoms
-        else (["దృశ్య పరిశీలన పెండింగ్‌లో ఉంది"] if lang == "te" else ["Pending visual inspection"])
-    )
-    stage_note = f" at '{growth_stage}' stage" if growth_stage else ""
-
-    # TODO: Once ai_service/ is copied into the project root, call Kusuma's
-    # vision_diagnosis / multimodal_analysis function here using:
-    #   image_bytes=image_bytes, crop_type=kb_crop,
-    #   growth_stage=growth_stage, symptoms=symptoms, language=lang
-
-    if lang == "te":
-        return UploadResponse(
-            crop=display_crop,
-            visible_symptoms=parsed_symptoms,
-            possible_diseases=["ప్రాథమిక ఫలితం - AI విశ్లేషణ పెండింగ్‌లో ఉంది"],
-            confidence=0.0,
-            image_quality="pending_review",
-            advisory_summary=(
-                f"'{display_crop}' పంట కోసం '{filename}' ఫోటో అందింది. "
-                "Groq Vision కనెక్ట్ చేసిన వెంటనే పూర్తి విశ్లేషణ అందుబాటులోకి వస్తుంది."
-            ),
-            disclaimer=(
-                "ఈ AI ఫలితం ప్రాథమిక మార్గదర్శకత్వం మాత్రమే. "
-                "మందులు వాడే ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి."
-            ),
+        else (
+            ["రైతు లక్షణాలు ఇవ్వలేదు - AI పరిశీలన చూడండి"]
+            if lang == "te"
+            else ["No farmer-reported symptoms provided; see advisory summary"]
         )
+    )
+
+    temp_path: Optional[str] = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=extension) as temp_file:
+            temp_file.write(image_bytes)
+            temp_path = temp_file.name
+
+        # Lazy import so missing GROQ_API_KEY does not crash app startup.
+        from app.services.ai.diagnosis_service import diagnose_crop
+
+        # Note: diagnose_crop currently accepts only image_path: str.
+        # kb_crop, growth_stage, symptoms, and lang are retained for response metadata
+        # and future multimodal/ai_service integration.
+        result = await run_in_threadpool(diagnose_crop, temp_path)
+    except ValueError as exc:
+        detail = str(exc)
+        if "GROQ_API_KEY" in detail:
+            logger.error("Vision diagnosis unavailable: GROQ_API_KEY is not configured.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="AI diagnosis service is not configured (missing GROQ_API_KEY).",
+            ) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=detail,
+        ) from exc
+    except Exception as exc:
+        logger.exception("AI diagnosis failed for crop '%s' (lang=%s): %s", kb_crop, lang, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AI image diagnosis failed. Please try again later.",
+        ) from exc
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+    analysis_text = str(result.get("analysis") or "").strip()
+    if not analysis_text:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AI image diagnosis returned an empty response.",
+        )
+
+    note = str(result.get("note") or "").strip()
+    disclaimer = (
+        "ఈ AI ఫలితం ప్రాథమిక మార్గదర్శకత్వం మాత్రమే. మందులు వాడే ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి."
+        if lang == "te"
+        else (
+            note
+            or "AI-generated preliminary assessment. Expert confirmation is required."
+        )
+    )
+
+    stage_prefix = f"[Growth stage: {growth_stage.strip()}]\n\n" if growth_stage and growth_stage.strip() else ""
 
     return UploadResponse(
         crop=display_crop,
         visible_symptoms=parsed_symptoms,
-        possible_diseases=["Preliminary stub result - AI analysis pending"],
-        confidence=0.0,
-        image_quality="pending_review",
-        advisory_summary=(
-            f"Image '{filename}' received for crop '{display_crop}' (KB key: '{kb_crop}'){stage_note}. "
-            "Automated disease detection will be provided once Groq Vision is connected."
-        ),
-        disclaimer=(
-            "This is a placeholder response for informational purposes only. "
-            "Consult a local agricultural extension officer for diagnosis."
-        ),
+        possible_diseases=_extract_possible_diseases(analysis_text, lang),
+        confidence=_parse_confidence(analysis_text),
+        image_quality=_infer_image_quality(analysis_text),
+        advisory_summary=f"{stage_prefix}{analysis_text}",
+        disclaimer=disclaimer,
     )
