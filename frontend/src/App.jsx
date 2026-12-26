@@ -5,6 +5,7 @@ import { ToastProvider } from './components/common/Toast'
 import Navbar from './components/common/Navbar'
 import Sidebar from './components/common/Sidebar'
 import Footer from './components/common/Footer'
+import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Diagnosis from './pages/Diagnosis'
@@ -54,9 +55,18 @@ export default function App() {
         <ToastProvider>
           <BrowserRouter>
             <Routes>
+              <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login />} />
               <Route
-                path="/"
+                path="/home"
+                element={
+                  <ProtectedRoute>
+                    <Home />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard"
                 element={
                   <ProtectedRoute>
                     <Home />
@@ -72,6 +82,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/diagnose"
+                element={
+                  <ProtectedRoute>
+                    <Diagnosis />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/chatbot"
                 element={
                   <ProtectedRoute>
@@ -80,7 +98,23 @@ export default function App() {
                 }
               />
               <Route
+                path="/chat"
+                element={
+                  <ProtectedRoute>
+                    <Chatbot />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/reports"
+                element={
+                  <ProtectedRoute>
+                    <Reports />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/history"
                 element={
                   <ProtectedRoute>
                     <Reports />

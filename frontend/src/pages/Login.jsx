@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react'
 import logoImg from '../assets/logo.png'
 import heroFarmerImg from '../assets/hero-farmer.jpg'
@@ -61,8 +61,11 @@ export default function Login() {
   const { language, setLanguage, t } = useLanguage()
   const { showToast } = useToast()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  const [mode, setMode] = useState('signin') // 'signin' | 'register' | 'forgot'
+  const [mode, setMode] = useState(() =>
+    searchParams.get('mode') === 'register' ? 'register' : 'signin'
+  ) // 'signin' | 'register' | 'forgot'
   const [forgotStep, setForgotStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
@@ -110,7 +113,7 @@ export default function Login() {
         preferredLanguage: language,
       })
       showToast(language === 'te' ? 'స్వాగతం!' : 'Welcome back to KrishiMitra!', 'success')
-      navigate('/')
+      navigate('/dashboard')
     } catch (err) {
       setFormError(err.message || 'Sign in failed.')
     } finally {
@@ -142,7 +145,7 @@ export default function Login() {
         language === 'te' ? 'ఖాతా విజయవంతంగా సృష్టించబడింది!' : 'Account created successfully!',
         'success'
       )
-      navigate('/')
+      navigate('/dashboard')
     } catch (err) {
       setFormError(err.message || 'Registration failed.')
     } finally {
@@ -207,7 +210,7 @@ export default function Login() {
         language === 'te' ? 'అతిథిగా కొనసాగుతున్నారు.' : 'Continuing as guest farmer.',
         'info'
       )
-      navigate('/')
+      navigate('/dashboard')
     } finally {
       setIsSubmitting(false)
     }

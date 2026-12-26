@@ -22,7 +22,7 @@ export default function Sidebar() {
   const navigate = useNavigate()
 
   const navItems = [
-    { to: '/', label: t.nav.home, mobileLabel: t.nav.home, icon: Home, end: true },
+    { to: '/dashboard', label: t.nav.home, mobileLabel: t.nav.home, icon: Home, end: true },
     {
       to: '/diagnosis',
       label: t.nav.diagnosis,

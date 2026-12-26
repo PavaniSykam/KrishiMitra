@@ -44,7 +44,7 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E6E2D3]">
       <div className="h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 overflow-x-clip">
-        <Link to="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <Link to="/dashboard" className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <img
             src={logoImg}
             alt={t.brand}
