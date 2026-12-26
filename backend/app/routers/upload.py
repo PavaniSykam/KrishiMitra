@@ -30,7 +30,7 @@ def _normalize_crop_name(crop_type: str) -> str:
 def _parse_confidence(analysis_text: str) -> float:
     """Map Low/Medium/High confidence mentions from vision output to [0.0, 1.0]."""
     match = re.search(
-        r"confidence(?:\s+level)?\s*[:\-]\s*\*?\*?(low|medium|high)\b",
+        r"confidence(?:\s+level)?\s*[:\-]\s*\**\s*(low|medium|high)\b",
         analysis_text,
         flags=re.IGNORECASE,
     )
@@ -40,17 +40,68 @@ def _parse_confidence(analysis_text: str) -> float:
     return {"low": 0.3, "medium": 0.6, "high": 0.85}.get(level, 0.0)
 
 
+def _clean_disease_label(text: str) -> str:
+    """Strip markdown markers, punctuation, and extra whitespace from a candidate label."""
+    return text.strip(" \t*-•:.;,–—")
+
+
 def _extract_possible_diseases(analysis_text: str, lang: str) -> list[str]:
-    """Extract the possible disease/condition line when formatted as a numbered section."""
-    match = re.search(
-        r"(?:3\.\s*)?(?:\*\*)?possible\s+disease(?:\s+or\s+condition)?(?:\*\*)?\s*[:\-]\s*(.+)",
+    """Extract possible disease names from inline or multi-line section headings."""
+    heading_match = re.search(
+        r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?(?:3\.[ \t]*)?(?:\*\*)?"
+        r"possible[ \t]+disease(?:[ \t]+or[ \t]+condition)?"
+        r"[.:\- \t]*(?:\*\*)?[.:\- \t]*(.*)$",
         analysis_text,
-        flags=re.IGNORECASE,
+        flags=re.IGNORECASE | re.MULTILINE,
     )
-    if match:
-        candidate = match.group(1).strip(" *-\t")
-        if candidate:
-            return [candidate]
+    if heading_match:
+        results: list[str] = []
+        seen: set[str] = set()
+
+        def _add(label: str) -> None:
+            cleaned = _clean_disease_label(label)
+            key = cleaned.lower()
+            if cleaned and key not in seen:
+                seen.add(key)
+                results.append(cleaned)
+
+        inline_text = _clean_disease_label(heading_match.group(1))
+        if inline_text:
+            bold_inline = re.findall(r"\*\*([^*]+)\*\*", heading_match.group(1))
+            if bold_inline:
+                for item in bold_inline:
+                    _add(item)
+            else:
+                _add(inline_text)
+
+        section_body = analysis_text[heading_match.end():]
+        next_heading = re.search(
+            r"^[ \t]*(?:#{1,6}[ \t]+|\*{0,2}\d+\.[ \t]+|\*{0,2}other[ \t]+possible[ \t]+causes)",
+            section_body,
+            flags=re.IGNORECASE | re.MULTILINE,
+        )
+        if next_heading:
+            section_body = section_body[: next_heading.start()]
+
+        for line in section_body.splitlines():
+            bullet_match = re.match(r"^[ \t]*[-*•][ \t]+(.+)$", line)
+            if not bullet_match:
+                continue
+            item_text = bullet_match.group(1).strip()
+            bold_match = re.search(r"\*\*([^*]+)\*\*", item_text)
+            if bold_match:
+                _add(bold_match.group(1))
+            else:
+                short_name = re.split(r"[:(\u2013\u2014]|\s-\s", item_text, maxsplit=1)[0]
+                _add(short_name)
+
+        if not results and section_body.strip():
+            for bold_item in re.findall(r"\*\*([^*]+)\*\*", section_body):
+                _add(bold_item)
+
+        if results:
+            return results
+
     return (
         ["ప్రాథమిక AI విశ్లేషణ సారాంశాన్ని చూడండి"]
         if lang == "te"

@@ -1,4 +1,5 @@
 import sys
+import types
 from pathlib import Path
 from unittest.mock import patch
 
@@ -26,7 +27,26 @@ def test_health_check(client: TestClient):
     assert response.json()["status"] == "ok"
 
 
-def test_upload_valid_png(client: TestClient):
+def test_upload_valid_png(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    def fake_diagnose_crop(image_path: str) -> dict:
+        return {
+            "status": "success",
+            "module": "Crop Image Disease Identification",
+            "analysis": (
+                "**1. Visible crop or plant identification.** Tomato\n"
+                "**2. Visible leaf symptoms.** Yellow spots and curling leaves\n"
+                "**3. Possible disease or condition.**\n"
+                "- **Tomato Late Blight**: Dark water-soaked lesions.\n"
+                "- **Early Blight**: Concentric rings on older leaves.\n"
+                "**5. Confidence level:** Medium\n"
+            ),
+            "note": "AI-generated preliminary assessment. Expert confirmation is required.",
+        }
+
+    fake_module = types.ModuleType("app.services.ai.diagnosis_service")
+    setattr(fake_module, "diagnose_crop", fake_diagnose_crop)
+    monkeypatch.setitem(sys.modules, "app.services.ai.diagnosis_service", fake_module)
+
     response = client.post(
         "/upload",
         files={"file": ("leaf.png", b"\x89PNG\r\n\x1a\nfake-image", "image/png")},
@@ -40,11 +60,11 @@ def test_upload_valid_png(client: TestClient):
     body = response.json()
     assert body["crop"] == "Tomato"
     assert body["visible_symptoms"] == ["yellow spots", "curling leaves"]
-    assert "possible_diseases" in body
-    assert "confidence" in body
-    assert "image_quality" in body
-    assert "advisory_summary" in body
-    assert "disclaimer" in body
+    assert body["possible_diseases"] == ["Tomato Late Blight", "Early Blight"]
+    assert body["confidence"] == 0.6
+    assert body["image_quality"] == "good"
+    assert "advisory_summary" in body and body["advisory_summary"]
+    assert "disclaimer" in body and body["disclaimer"]
 
 
 def test_upload_invalid_extension(client: TestClient):
