@@ -10,6 +10,8 @@ import Home from './pages/Home'
 import Diagnosis from './pages/Diagnosis'
 import Chatbot from './pages/Chatbot'
 import Reports from './pages/Reports'
+import WeatherPage from './pages/WeatherPage'
+import SchemesPage from './pages/SchemesPage'
 import Profile from './pages/Profile'
 import greenFields from './assets/green-fields.jpg'
 
@@ -82,6 +84,22 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Reports />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/weather"
+                element={
+                  <ProtectedRoute>
+                    <WeatherPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/schemes"
+                element={
+                  <ProtectedRoute>
+                    <SchemesPage />
                   </ProtectedRoute>
                 }
               />

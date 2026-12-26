@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Globe } from 'lucide-react'
 import cardChatbotImg from '../assets/card-chatbot.png'
 import { useAuth } from '../contexts/AuthContext'
@@ -14,13 +15,25 @@ export default function Chatbot() {
   const { user } = useAuth()
   const { language, t } = useLanguage()
   const { showToast } = useToast()
+  const location = useLocation()
   const speech = useSpeechOutput()
 
   const [messages, setMessages] = useState([])
   const [inputValue, setInputValue] = useState('')
+  const [diseaseContext, setDiseaseContext] = useState('')
+  const [cropContext, setCropContext] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [voiceStatus, setVoiceStatus] = useState('ready')
   const [voiceSupported, setVoiceSupported] = useState(true)
+
+  useEffect(() => {
+    const state = location.state
+    if (state?.prefillQuestion) {
+      setInputValue(state.prefillQuestion)
+      setDiseaseContext(state.diseaseContext || '')
+      setCropContext(state.crop || '')
+    }
+  }, [location.state])
 
   const starters = (STARTER_QUESTIONS[language] || STARTER_QUESTIONS.en).slice(0, 3)
 
@@ -43,11 +56,18 @@ export default function Chatbot() {
       const reply = await sendChatMessage({
         question: clean,
         language,
-        crop: user?.primaryCrops?.[0] || '',
+        crop: cropContext || user?.primaryCrops?.[0] || '',
+        diseaseContext,
       })
       setMessages((prev) => [...prev, reply])
     } catch (err) {
-      showToast(err.message || 'Failed to get a response. Please try again.', 'error')
+      showToast(
+        err.message ||
+          (language === 'te'
+            ? 'సమాధానం పొందడంలో ఆలస్యం జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి.'
+            : 'Response took too long or failed. Please try again.'),
+        'error'
+      )
     } finally {
       setIsSending(false)
     }

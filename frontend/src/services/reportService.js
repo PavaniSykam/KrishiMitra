@@ -1,82 +1,58 @@
-import { apiRequest } from './api'
+import { USER_STORAGE_KEY, apiRequest } from './api'
 
-const REPORTS_STORAGE_KEY = 'krishimitra_reports'
+const INITIAL_REPORTS = []
 
-const INITIAL_REPORTS = [
-  {
-    id: 'KM-2026-1042',
-    cropName: 'Rice',
-    date: '2026-12-18',
-    issue: 'Leaf Blast (Magnaporthe oryzae)',
-    confidence: 86,
-    severity: 'Moderate',
-    summary:
-      'Spindle-shaped lesions with grayish centers and dark brown borders detected on lower foliage.',
-    visible_symptoms: ['Spindle-shaped lesions', 'Grayish leaf centers', 'Dark brown borders'],
-    possible_diseases: ['Leaf Blast (Magnaporthe oryzae)'],
-    preventive_advice:
-      'Avoid excess nitrogen fertilizer for 10–14 days, maintain proper drainage, and consult your local agricultural officer.',
-    sources: [],
-  },
-  {
-    id: 'KM-2026-1038',
-    cropName: 'Chili',
-    date: '2026-12-14',
-    issue: 'Chili Leaf Curl Virus (Suspected)',
-    confidence: 78,
-    severity: 'High',
-    summary:
-      'Upward curling and puckering of young leaves consistent with possible vector-borne viral stress.',
-    visible_symptoms: ['Upward leaf curling', 'Leaf puckering'],
-    possible_diseases: ['Chili Leaf Curl Virus (Suspected)'],
-    preventive_advice:
-      'Install yellow and blue sticky traps (10–12 per acre) and seek advice from your nearest KVK.',
-    sources: [],
-  },
-  {
-    id: 'KM-2026-1029',
-    cropName: 'Tomato',
-    date: '2026-12-09',
-    issue: 'Early Blight (Alternaria solani)',
-    confidence: 82,
-    severity: 'Moderate',
-    summary:
-      'Concentric ring spots observed on older lower leaves with surrounding yellowing.',
-    visible_symptoms: ['Concentric ring spots', 'Lower leaf yellowing'],
-    possible_diseases: ['Early Blight (Alternaria solani)'],
-    preventive_advice:
-      'Prune severely affected lower leaves, water at the base, and check with an agronomist on protective sprays.',
-    sources: [],
-  },
-]
-
-function loadReports() {
+function getActiveUserId() {
   try {
-    const raw = localStorage.getItem(REPORTS_STORAGE_KEY)
+    const raw = localStorage.getItem(USER_STORAGE_KEY)
+    if (!raw) return 'guest'
+    const user = JSON.parse(raw)
+    if (user?.isGuest || !user?.id) return 'guest'
+    return String(user.id)
+  } catch {
+    return 'guest'
+  }
+}
+
+function getReportsStorageKey(userId) {
+  return `krishimitra_reports_${userId || getActiveUserId() || 'guest'}`
+}
+
+function loadReports(userId) {
+  try {
+    const raw = localStorage.getItem(getReportsStorageKey(userId))
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed)) return parsed
     }
   } catch {
-    // Fallback to initial data
+    // Fallback to empty list on invalid storage
   }
   return INITIAL_REPORTS
 }
 
-function saveReports(list) {
+function saveReports(list, userId) {
   try {
-    localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(list))
+    localStorage.setItem(getReportsStorageKey(userId), JSON.stringify(list))
   } catch {
     // Ignore storage errors
   }
 }
 
-export async function fetchReports() {
-  return loadReports()
+/**
+ * Backend-ready data fetcher for the active user's saved crop diagnosis reports.
+ * Swap the body with `apiRequest('/reports', { method: 'GET', auth: true })` once the endpoint is live.
+ */
+export async function getUserReports(userId) {
+  return loadReports(userId)
 }
 
-export function addReportFromDiagnosis(diagnosis) {
-  const existing = loadReports()
+export async function fetchReports(userId) {
+  return getUserReports(userId)
+}
+
+export function addReportFromDiagnosis(diagnosis, userId) {
+  const existing = loadReports(userId)
   const cropName = diagnosis.crop || diagnosis.cropType || 'Crop'
   const newReport = {
     id: diagnosis.id,
@@ -85,15 +61,17 @@ export function addReportFromDiagnosis(diagnosis) {
     date: diagnosis.date,
     issue: diagnosis.condition,
     confidence: diagnosis.confidence,
+    imageQuality: diagnosis.imageQuality || '',
+    thumbnail: diagnosis.thumbnail || '',
     summary: diagnosis.advisorySummary || diagnosis.summary || '',
     visible_symptoms: diagnosis.visibleSymptoms || [],
     possible_diseases: diagnosis.possibleDiseases || [diagnosis.condition].filter(Boolean),
-    preventive_advice: diagnosis.advisorySummary || diagnosis.summary || '',
+    preventive_advice: diagnosis.preventiveAdvice || diagnosis.advisorySummary || diagnosis.summary || '',
     sources: diagnosis.sources || [],
     language: diagnosis.language || 'en',
   }
   const updated = [newReport, ...existing.filter((r) => r.id !== newReport.id)]
-  saveReports(updated)
+  saveReports(updated, userId)
   return newReport
 }
 
@@ -121,7 +99,7 @@ export async function downloadReportPDF(report, fallbackLanguage = 'en') {
         report.summary
     ),
     sources: normalizeStringArray(report.sources),
-    language: report.language || fallbackLanguage,
+    language: fallbackLanguage || report.language || 'en',
   }
 
   const blob = await apiRequest('/report', {

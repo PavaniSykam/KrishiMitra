@@ -1,5 +1,15 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { FileText, Home, Leaf, LogOut, MessageSquareText, ScanSearch, User } from 'lucide-react'
+import {
+  CloudSun,
+  FileText,
+  Home,
+  Landmark,
+  Leaf,
+  LogOut,
+  MessageSquareText,
+  ScanSearch,
+  User,
+} from 'lucide-react'
 import logoImg from '../../assets/logo.png'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
@@ -26,6 +36,18 @@ export default function Sidebar() {
       icon: MessageSquareText,
     },
     { to: '/reports', label: t.nav.reports, mobileLabel: t.nav.reports, icon: FileText },
+    {
+      to: '/weather',
+      label: t.nav.weather,
+      mobileLabel: language === 'te' ? 'వాతావరణం' : 'Weather',
+      icon: CloudSun,
+    },
+    {
+      to: '/schemes',
+      label: t.nav.schemes,
+      mobileLabel: language === 'te' ? 'పథకాలు' : 'Schemes',
+      icon: Landmark,
+    },
     { to: '/profile', label: t.nav.profile, mobileLabel: t.nav.profile, icon: User },
   ]
 
@@ -92,7 +114,7 @@ export default function Sidebar() {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1D4B32] bg-[#143A26] px-1 py-1.5 grid grid-cols-5 gap-0.5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1D4B32] bg-[#143A26] px-1 py-1.5 flex items-center justify-around gap-0.5 overflow-x-auto"
         aria-label="Mobile navigation"
       >
         {navItems.map(({ to, label, mobileLabel, icon: Icon, end }) => (

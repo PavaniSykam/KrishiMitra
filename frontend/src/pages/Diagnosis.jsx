@@ -153,7 +153,7 @@ export default function Diagnosis() {
                   </span>
                 </div>
               )}
-              <DiagnosisResult result={result} />
+              <DiagnosisResult result={result} previewUrl={previewUrl} />
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white/90 backdrop-blur-sm p-10 sm:p-12 text-center">

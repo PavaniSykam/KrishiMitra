@@ -14,6 +14,7 @@ import {
 import { fetchReports } from '../services/reportService'
 import ConfidenceIndicator from '../components/diagnosis/ConfidenceIndicator'
 import ReportDownload from '../components/reports/ReportDownload'
+import WeatherSummaryCard from '../components/weather/WeatherSummaryCard'
 
 export default function Home() {
   const { user } = useAuth()
@@ -120,6 +121,9 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* Minimal Weather Summary Card */}
+      <WeatherSummaryCard crop={user?.primaryCrops?.[0] || 'Tomato'} />
 
       {/* Recent Diagnoses */}
       <section className="rounded-2xl border border-[#E6E2D3] bg-white shadow-xs overflow-hidden">

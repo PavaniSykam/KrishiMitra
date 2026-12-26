@@ -67,6 +67,7 @@ export async function transcribeAudio(audioBlob, language = 'en') {
   const filename = audioBlob.name || 'recording.webm'
   formData.append('file', audioBlob, filename)
   formData.append('language', language)
+  formData.append('language_hint', language)
 
   const data = await apiRequest('/transcribe', {
     method: 'POST',
