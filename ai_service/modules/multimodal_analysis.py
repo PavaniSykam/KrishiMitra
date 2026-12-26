@@ -58,11 +58,13 @@ Return ONLY a valid JSON object matching this exact schema:
 
 Rules:
 1. Do NOT invent numeric probabilities (no percentages like '85% sure').
-2. Use common plant disease names only (e.g., 'Tomato leaf mold', 'Gray mold', 'Early blight'). Do NOT append unverified Latin or scientific pathogen binomial names (such as genus/species in parentheses).
-3. Never claim a causal pathogen is confirmed from a photograph or farmer description alone; laboratory or extension specialist confirmation is required.
-4. Account explicitly for the crop growth stage (e.g., Seedling, Vegetative, Flowering, Fruiting).
-5. Include realistic alternative explanations (nutrient deficiency, environmental stress, pest damage) where relevant.
-6. Write all user-facing values in the requested output language (English or Telugu), while keeping JSON keys exact and keeping the mandatory disclaimer phrase inside `assessment`.
+2. If the image shows a healthy plant with NO visible disease symptoms and the farmer reports no disease symptoms, do NOT invent diseases: set `inferred_disease` to "No disease detected" (English) or "వ్యాధి ఏదీ కనిపించలేదు" (Telugu), leave `possible_diseases` and `alternative_explanations` empty, and state clearly in `assessment` that the crop appears healthy with practical preventive care tips (balanced watering, good airflow, routine field monitoring).
+3. Use common plant disease names only (e.g., 'Tomato leaf mold', 'Gray mold', 'Early blight'). Do NOT append unverified Latin or scientific pathogen binomial names (such as genus/species in parentheses).
+4. Never claim a causal pathogen is confirmed from a photograph or farmer description alone; laboratory or extension specialist confirmation is required.
+5. Provide rich, specific, actionable reasoning: explain clearly in each `possible_diseases` entry how the observed symptoms match or differ, note any crop-mismatch or multi-crop observations if present, and include practical immediate non-chemical precautions/monitoring steps in `assessment` and `growth_stage_notes`.
+6. Account explicitly for the crop growth stage (e.g., Seedling, Vegetative, Flowering, Fruiting) and describe what to watch for next.
+7. Include 2-4 realistic alternative explanations (nutrient deficiency, environmental/water stress, pest damage, or similar look-alike issues) when symptoms are present.
+8. Write ALL user-facing values (`inferred_disease`, `possible_diseases[].name`, `possible_diseases[].reasoning`, `possible_diseases[].matching_symptoms`, `possible_diseases[].likelihood_note`, `alternative_explanations`, `growth_stage_notes`, `assessment`, `expert_consultation_note`) strictly in the requested output language. When the requested language is Telugu, write naturally in **Telugu script (తెలుగు)**, NOT English (keep JSON keys exact and keep the mandatory disclaimer phrase inside `assessment`).
 """
 
 _COMMON_NON_GENUS_WORDS = {
@@ -210,12 +212,20 @@ class MultimodalAnalysisService:
                 },
             }
 
+            lang_instruction = (
+                "IMPORTANT: Write ALL user-facing JSON values strictly in natural, farmer-friendly Telugu script (తెలుగు), NOT English. "
+                "Translate disease names, reasoning, growth stage notes, alternative explanations, assessment, and expert consultation note into Telugu "
+                "(keep JSON keys exact and retain the mandatory English disclaimer sentence in parentheses inside `assessment`)."
+                if lang == "te"
+                else f"Output language: {lang_name}."
+            )
             messages = [
                 {"role": "system", "content": _MULTIMODAL_SYSTEM_PROMPT},
                 {
                     "role": "user",
                     "content": (
-                        f"Output language: {lang_name}.\n"
+                        f"{lang_instruction}\n"
+                        f"Give specific, detailed, practical observations and reasoning.\n"
                         f"Structured context:\n{json.dumps(context_payload, ensure_ascii=False, indent=2)}"
                     ),
                 },
@@ -225,7 +235,7 @@ class MultimodalAnalysisService:
                 model=self.settings.groq_llm_model,
                 messages=messages,
                 temperature=0.2,
-                max_tokens=1100,
+                max_tokens=4096 if lang == "te" else 2200,
                 json_mode=True,
             )
             parsed = extract_json_object(raw)

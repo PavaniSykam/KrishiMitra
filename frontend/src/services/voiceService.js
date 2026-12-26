@@ -21,6 +21,14 @@ export function getSpeechLocale(language = 'en') {
   return language === 'te' ? 'te-IN' : 'en-IN'
 }
 
+export function hasNativeVoice(language = 'en') {
+  if (!isSpeechSynthesisSupported()) return false
+  const voices = window.speechSynthesis.getVoices()
+  if (!voices.length) return false
+  const prefix = language === 'te' ? 'te' : 'en'
+  return voices.some((v) => v.lang.toLowerCase().startsWith(prefix))
+}
+
 export function selectPreferredVoice(language = 'en') {
   if (!isSpeechSynthesisSupported()) return null
   const voices = window.speechSynthesis.getVoices()
@@ -30,8 +38,21 @@ export function selectPreferredVoice(language = 'en') {
   return (
     voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
     voices.find((v) => v.lang.toLowerCase().startsWith(language === 'te' ? 'te' : 'en')) ||
-    voices[0]
+    null
   )
+}
+
+/**
+ * Backend text-to-speech fallback (POST /tts returning audio/mpeg).
+ */
+export async function synthesizeSpeech(text, language = 'en', signal) {
+  return apiRequest('/tts', {
+    method: 'POST',
+    auth: true,
+    responseType: 'blob',
+    body: JSON.stringify({ text, language }),
+    signal,
+  })
 }
 
 /**

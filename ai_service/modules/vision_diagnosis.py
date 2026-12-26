@@ -36,11 +36,14 @@ Inspect the uploaded crop/leaf image carefully and return ONLY a valid JSON obje
 }
 
 Rules:
-1. Report ONLY visually observable symptoms in `visible_symptoms` (colors, spots, rings, curling, wilting, lesions, powdery coating, holes). Do NOT put disease names inside `visible_symptoms`.
-2. If the image is blurry, too dark, overexposed, far away, obstructed, or does not clearly show a plant leaf, set `image_quality` to "Poor", `possible_disease` to "Unable to assess", and provide a clear `retake_prompt`.
-3. Never claim a confirmed diagnosis or invent numeric percentage probabilities.
-4. Always include the exact sentence: "Possible, not confirmed. Not a calibrated medical-style probability; expert consultation may be needed." in `assessment`.
-5. Use the requested output language for descriptive text while keeping JSON keys exact and `image_quality` strictly "Acceptable" or "Poor".
+1. Report ONLY visually observable symptoms in `visible_symptoms` with specific detail (spot color, shape, concentric rings, margin/halo, leaf curling, wilting, yellowing/chlorosis, powdery coating, pustules, insect holes, lesion distribution on older vs newer leaves, and affected area). Do NOT put disease names inside `visible_symptoms`.
+2. Explicitly check if the plant/leaf appears HEALTHY (uniform natural green color, no spots, lesions, rust, blight, curling, wilting, chlorosis, powdery coating, or pest damage). If it appears healthy, set `possible_disease` to "No disease detected" (English) or "వ్యాధి ఏదీ కనిపించలేదు" (Telugu), leave `visible_symptoms` and `alternative_diseases` empty (do NOT invent diseases or symptoms), and clearly state in `assessment` that the crop appears healthy along with brief preventive care tips (watering, airflow, regular monitoring).
+3. If the image contains multiple crops or plants, mention that clearly in `crop` and `assessment` and focus observations on the requested crop hint when visible.
+4. If the image is blurry, too dark, overexposed, far away, obstructed, or does not clearly show a plant leaf, set `image_quality` to "Poor", `possible_disease` to "Unable to assess", and provide a clear `retake_prompt`.
+5. Never claim a confirmed diagnosis or invent numeric percentage probabilities.
+6. Give concrete, thorough, farmer-understandable observations instead of vague one-liners.
+7. Always include the exact sentence: "Possible, not confirmed. Not a calibrated medical-style probability; expert consultation may be needed." in `assessment`.
+8. Write ALL user-facing descriptive values (`crop`, `visible_symptoms`, `possible_disease`, `alternative_diseases`, `assessment`, `retake_prompt`) strictly in the requested output language. When the requested language is Telugu, write naturally in **Telugu script (తెలుగు)**, NOT English (keep JSON keys exact and `image_quality` strictly "Acceptable" or "Poor"; scientific names may appear in parentheses only if helpful).
 """
 
 
@@ -118,10 +121,17 @@ class VisionDiagnosisService:
                 return response
 
             data_url = encode_image_to_data_url(pil_img)
+            lang_instruction = (
+                "IMPORTANT: Write ALL descriptive JSON string values (crop, visible_symptoms, possible_disease, "
+                "alternative_diseases, assessment, retake_prompt) strictly in natural, farmer-friendly Telugu script (తెలుగు). "
+                "Do NOT respond in English (keep JSON keys exact and image_quality strictly 'Acceptable' or 'Poor')."
+                if lang == "te"
+                else "Output language for all descriptive JSON string values: English."
+            )
             user_text = (
-                f"Analyze this crop leaf image. Output language for descriptions: {lang_name}. "
+                f"Analyze this crop leaf image thoroughly with specific visual details. {lang_instruction} "
                 + (
-                    f"Farmer crop hint (verify visually, do not blindly trust): {crop_hint}."
+                    f"Farmer crop hint (verify visually, and note if multiple crops appear in the photo): {crop_hint}."
                     if crop_hint
                     else ""
                 )
@@ -142,7 +152,7 @@ class VisionDiagnosisService:
                 model=self.settings.groq_vision_model,
                 messages=messages,
                 temperature=0.1,
-                max_tokens=900,
+                max_tokens=2500 if lang == "te" else 1600,
                 json_mode=True,
             )
             parsed = extract_json_object(raw)

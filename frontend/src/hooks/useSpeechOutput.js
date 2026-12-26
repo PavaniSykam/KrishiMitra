@@ -1,29 +1,108 @@
-import { useCallback, useEffect, useState } from 'react'
-import { isSpeechSynthesisSupported, selectPreferredVoice } from '../services/voiceService'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  hasNativeVoice,
+  isSpeechSynthesisSupported,
+  selectPreferredVoice,
+  synthesizeSpeech,
+} from '../services/voiceService'
 
 export function useSpeechOutput() {
   const [activeId, setActiveId] = useState(null)
   const [isSpeaking, setIsSpeaking] = useState(false)
-  const isSupported = isSpeechSynthesisSupported()
+  const audioRef = useRef(null)
+  const objectUrlRef = useRef(null)
+  const abortRef = useRef(null)
+
+  // Always supported because backend POST /tts provides audio/mpeg fallback.
+  const isSupported = true
+
+  const cleanupAudio = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort()
+      abortRef.current = null
+    }
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current.src = ''
+      audioRef.current = null
+    }
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }, [])
 
   const stop = useCallback(() => {
-    if (isSupported) {
+    if (isSpeechSynthesisSupported()) {
       window.speechSynthesis.cancel()
     }
+    cleanupAudio()
     setIsSpeaking(false)
     setActiveId(null)
-  }, [isSupported])
+  }, [cleanupAudio])
+
+  const playBackendTts = useCallback(
+    async (text, id, language) => {
+      const controller = new AbortController()
+      abortRef.current = controller
+      setIsSpeaking(true)
+      setActiveId(id)
+
+      try {
+        const blob = await synthesizeSpeech(text, language, controller.signal)
+        if (controller.signal.aborted) return
+
+        const url = URL.createObjectURL(blob)
+        objectUrlRef.current = url
+        const audio = new Audio(url)
+        audioRef.current = audio
+
+        audio.onended = () => {
+          cleanupAudio()
+          setIsSpeaking(false)
+          setActiveId(null)
+        }
+        audio.onerror = () => {
+          cleanupAudio()
+          setIsSpeaking(false)
+          setActiveId(null)
+        }
+
+        await audio.play()
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          cleanupAudio()
+          setIsSpeaking(false)
+          setActiveId(null)
+        }
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null
+        }
+      }
+    },
+    [cleanupAudio]
+  )
 
   const speak = useCallback(
     (text, id = 'default', language = 'en') => {
-      if (!isSupported || !text?.trim()) return false
+      if (!text?.trim()) return false
 
       if (isSpeaking && activeId === id) {
         stop()
         return true
       }
 
-      window.speechSynthesis.cancel()
+      stop()
+
+      const useNative =
+        language !== 'te' && isSpeechSynthesisSupported() && hasNativeVoice(language)
+
+      if (!useNative) {
+        // Use backend gTTS for Telugu (or when browser has no native voice for the language).
+        void playBackendTts(text, id, language)
+        return true
+      }
 
       const utterance = new SpeechSynthesisUtterance(text)
       const voice = selectPreferredVoice(language)
@@ -51,16 +130,17 @@ export function useSpeechOutput() {
       window.speechSynthesis.speak(utterance)
       return true
     },
-    [activeId, isSpeaking, isSupported, stop]
+    [activeId, isSpeaking, playBackendTts, stop]
   )
 
   useEffect(() => {
     return () => {
-      if (isSupported) {
+      if (isSpeechSynthesisSupported()) {
         window.speechSynthesis.cancel()
       }
+      cleanupAudio()
     }
-  }, [isSupported])
+  }, [cleanupAudio])
 
   return {
     isSupported,

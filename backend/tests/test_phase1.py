@@ -279,3 +279,94 @@ def test_report_returns_pdf(client: TestClient):
     )
     assert len(response.content) > 0
     assert response.content.startswith(b"%PDF")
+
+
+def test_report_telugu_pdf(client: TestClient):
+    response = client.post(
+        "/report",
+        json={
+            "crop": "మొక్కజొన్న",
+            "growth_stage": "పుష్పించే దశ",
+            "visible_symptoms": ["మొక్కజొన్న నల్లని పురుగు కనిపించింది"],
+            "possible_diseases": ["వ్యాధి ఏదీ కనిపించలేదు"],
+            "preventive_advice": ["ప్రతిరోజూ పొలాన్ని పర్యవేక్షించండి"],
+            "sources": ["ICAR Guide"],
+            "language": "te",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert len(response.content) > 1000
+
+
+def test_tts_returns_audio_mpeg(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.routers.tts._synthesize_mp3", lambda text, lang: b"ID3fake-mp3-bytes")
+    response = client.post("/tts", json={"text": "నమస్కారం రైతు!", "language": "te"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/mpeg")
+    assert response.content == b"ID3fake-mp3-bytes"
+
+
+def test_tts_empty_after_cleanup_returns_400(client: TestClient):
+    response = client.post("/tts", json={"text": " *** ", "language": "en"})
+    assert response.status_code == 400
+
+
+def test_upload_crop_mismatch_and_healthy(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    sample_vision = VisionDiagnosisResponse(
+        crop="Rice",
+        visible_symptoms=[],
+        possible_disease="No disease detected",
+        image_quality="Acceptable",
+        alternative_diseases=[],
+        language="en",
+    )
+    sample_multimodal = MultimodalAnalysisResponse(
+        crop="Rice",
+        growth_stage="vegetative",
+        language="en",
+        image_quality="Acceptable",
+        visible_symptoms=ObservedSymptoms(),
+        inferred_disease="No disease detected",
+        possible_diseases=[],
+        alternative_explanations=[],
+        assessment="The crop looks healthy. Possible, not confirmed.",
+        expert_consultation_note="Continue routine monitoring.",
+    )
+
+    class FakeVisionService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def diagnose(self, image_input, *, preferred_language="en", crop_hint=None):
+            return sample_vision
+
+    class FakeMultimodalService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def analyze(self, request):
+            return sample_multimodal
+
+    monkeypatch.setattr(
+        "ai_service.modules.vision_diagnosis.VisionDiagnosisService",
+        FakeVisionService,
+    )
+    monkeypatch.setattr(
+        "ai_service.modules.multimodal_analysis.MultimodalAnalysisService",
+        FakeMultimodalService,
+    )
+
+    response = client.post(
+        "/upload",
+        files={"file": ("rice.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+        data={"crop_type": "Tomato", "language": "en"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["possible_diseases"] == ["No disease detected"]
+    assert body["confidence"] == 0.0
+    assert "Crop Mismatch Warning" in body["advisory_summary"]
+    assert "Tomato" in body["advisory_summary"]
+    assert "Rice" in body["advisory_summary"]

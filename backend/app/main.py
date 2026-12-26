@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database.mongodb import close_mongo_connection, connect_to_mongo
-from app.routers import auth, chat, report, transcribe, upload
+from app.routers import auth, chat, report, transcribe, tts, upload
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ app.include_router(auth.router)
 app.include_router(upload.router)
 app.include_router(chat.router)
 app.include_router(transcribe.router)
+app.include_router(tts.router)
 app.include_router(report.router)
 
 
