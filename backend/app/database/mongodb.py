@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+import certifi
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
 from app.config import settings
@@ -26,7 +27,11 @@ async def connect_to_mongo() -> None:
 
     client: Optional[AsyncIOMotorClient] = None
     try:
-        client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=5000)
+        client = AsyncIOMotorClient(
+            uri,
+            tlsCAFile=certifi.where(),
+            serverSelectionTimeoutMS=8000,
+        )
         await client.admin.command("ping")
         _client = client
         _database = client[settings.MONGODB_DB_NAME]
