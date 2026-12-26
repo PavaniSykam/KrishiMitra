@@ -73,7 +73,7 @@ STRICT GROUNDING RULES (ZERO HALLUCINATION):
   "expert_consultation_needed": true,
   "expert_consultation_note": "When to consult KVK / local Agricultural Officer"
 }
-8. Write all user-facing values in the requested output language (English or Telugu) while keeping JSON keys and source IDs exact.
+8. Write ALL user-facing JSON values (`explanation`, `preventive_advice`, `management_advice`, `expert_consultation_note`) strictly in the requested output language. When the requested language is Telugu, write naturally in **Telugu script (తెలుగు)**, NOT English (keep JSON keys and source IDs exact).
 """
 
 # Disease / pest focus phrases (with Telugu synonyms) used for on-topic relevance checks.
@@ -964,8 +964,14 @@ class RAGAdvisorService:
                 return response
 
             context_block = _build_context_block(retrieved)
+            lang_instruction = (
+                "IMPORTANT: Write ALL user-facing JSON values (explanation, preventive_advice, management_advice, expert_consultation_note) "
+                "strictly in natural, farmer-friendly Telugu script (తెలుగు). Do NOT respond in English (keep JSON keys and source IDs exact)."
+                if lang == "te"
+                else f"Output language: {lang_name}"
+            )
             user_prompt = (
-                f"Output language: {lang_name}\n"
+                f"{lang_instruction}\n"
                 f"Farmer question: {cleaned_query}\n"
                 + (
                     f"Additional context (crop/stage/symptoms): {context_hint}\n"

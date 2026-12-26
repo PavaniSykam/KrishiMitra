@@ -52,6 +52,7 @@ export async function analyzeCrop({
   const formData = new FormData()
   formData.append('file', imageFile)
   formData.append('crop_type', cropType)
+  formData.append('language', language)
   if (growthStage?.trim()) formData.append('growth_stage', growthStage.trim())
   if (symptoms?.trim()) formData.append('symptoms', symptoms.trim())
 

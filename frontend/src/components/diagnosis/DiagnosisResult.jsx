@@ -57,7 +57,7 @@ export default function DiagnosisResult({ result }) {
       <ConfidenceIndicator value={result.confidence} />
 
       {advisorySummary && (
-        <p className="text-sm leading-relaxed text-gray-700 bg-[#F8F6EE] rounded-xl border border-[#E6E2D3] p-4">
+        <p className="text-sm leading-relaxed whitespace-pre-line text-gray-700 bg-[#F8F6EE] rounded-xl border border-[#E6E2D3] p-4">
           {advisorySummary}
         </p>
       )}

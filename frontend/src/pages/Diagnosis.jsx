@@ -142,7 +142,19 @@ export default function Diagnosis() {
               <p className="text-sm text-gray-600">{t.diagnosis.analyzingDesc}</p>
             </div>
           ) : result ? (
-            <DiagnosisResult result={result} />
+            <div className="space-y-3">
+              {result.language && result.language !== language && (
+                <div className="flex items-start gap-2 rounded-xl border border-[#F3DFA6] bg-[#FEF6E0] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#92400E]">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#D97706]" />
+                  <span>
+                    {language === 'te'
+                      ? 'ఈ ఫలితం ఇంగ్లీష్‌లో చూపబడుతోంది. తెలుగులో విశ్లేషణ పొందడానికి "పంటను విశ్లేషించండి" బటన్‌ను మళ్లీ క్లిక్ చేయండి.'
+                      : 'This result is shown in Telugu. Click "Analyze Crop" again to regenerate the analysis in English.'}
+                  </span>
+                </div>
+              )}
+              <DiagnosisResult result={result} />
+            </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white/90 backdrop-blur-sm p-10 sm:p-12 text-center">
               <img
