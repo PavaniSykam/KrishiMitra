@@ -138,6 +138,37 @@ class MultimodalAnalysisRequest(BaseModel):
     )
 
 
+
+
+class TreatmentScheduleOption(BaseModel):
+    """A single farmer-friendly treatment or management option."""
+
+    purpose: str = ""
+    recommended_input: str = ""
+    duration_and_interval: str = ""
+
+
+class TreatmentSchedule(BaseModel):
+    """Structured spray/treatment guidance for farmers."""
+
+    spray_effective: bool = False
+    spray_note: str = ""
+    options: list[TreatmentScheduleOption] = Field(default_factory=list)
+
+
+class TechnicalDetails(BaseModel):
+    """Technical context and non-diagnostic disclaimer."""
+
+    growth_stage_note: str = ""
+    alternative_causes: list[str] = Field(default_factory=list)
+    disclaimer: str = DEFAULT_ASSESSMENT_DISCLAIMER_EN
+
+    @field_validator("disclaimer", mode="after")
+    @classmethod
+    def _enforce_disclaimer(cls, v: str) -> str:
+        return ensure_assessment_disclaimer(v)
+
+
 class MultimodalAnalysisResponse(BaseModel):
     """Structured Module 2 output strictly separating visible_symptoms from inferred_disease."""
 
@@ -163,6 +194,26 @@ class MultimodalAnalysisResponse(BaseModel):
     assessment: str = Field(default=DEFAULT_ASSESSMENT_DISCLAIMER_EN)
     expert_consultation_note: str = Field(default=DEFAULT_EXPERT_NOTE_EN)
     model_used: str | None = None
+    # Structured farmer-friendly fields (Phase 2 Team Lead spec)
+    crop_name: str = ""
+    condition_name: str = ""
+    confidence_percent: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Optional model-estimated confidence (0-100), not a confirmed diagnosis.",
+    )
+    confidence_label: str = "Uncertain"
+    severity: str = "Unknown"
+    one_line_summary: str = ""
+    what_we_see: list[str] = Field(
+        default_factory=list,
+        description="Farmer-friendly observed symptoms strictly grounded in image + farmer input.",
+    )
+    immediate_actions: list[str] = Field(default_factory=list)
+    prevention_steps: list[str] = Field(default_factory=list)
+    treatment_schedule: TreatmentSchedule = Field(default_factory=TreatmentSchedule)
+    technical_details: TechnicalDetails = Field(default_factory=TechnicalDetails)
 
     @field_validator("assessment", mode="after")
     @classmethod
