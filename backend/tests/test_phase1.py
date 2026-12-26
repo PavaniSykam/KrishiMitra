@@ -12,10 +12,13 @@ for path_str in (str(PROJECT_ROOT), str(BACKEND_DIR)):
         sys.path.insert(0, path_str)
 
 from ai_service.schemas import (
+    Citation,
     DiseaseHypothesis,
     MultimodalAnalysisResponse,
     ObservedSymptoms,
+    RAGAdvisoryResponse,
     VisionDiagnosisResponse,
+    VoiceTranscriptionResponse,
 )
 from app.config import settings
 from app.main import app
@@ -139,7 +142,45 @@ def test_upload_invalid_extension(client: TestClient):
     assert response.status_code == 400
 
 
-def test_chat_returns_expected_fields(client: TestClient):
+def test_chat_returns_expected_fields(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    captured: dict = {}
+
+    sample_advisory = RAGAdvisoryResponse(
+        query="How can I prevent early blight in tomatoes?",
+        language="en",
+        grounded=True,
+        explanation="Early blight can be managed using crop rotation and sanitation.",
+        preventive_advice=["Rotate crops every season", "Remove infected lower leaves"],
+        management_advice=["Avoid overhead watering"],
+        citations=[
+            Citation(
+                source_id="S1",
+                source_title="ICAR Tomato IPM Guide",
+                source_file="icar_tomato.pdf",
+                page_number=4,
+                chunk_id="chunk-1",
+                score=0.82,
+                excerpt="Remove infected foliage and rotate crops.",
+            )
+        ],
+    )
+
+    class FakeRAGAdvisorService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def advise(self, query, *, preferred_language=None, context_hint=None, crop=None):
+            captured["query"] = query
+            captured["preferred_language"] = preferred_language
+            captured["context_hint"] = context_hint
+            captured["crop"] = crop
+            return sample_advisory
+
+    monkeypatch.setattr(
+        "ai_service.modules.rag_pipeline.RAGAdvisorService",
+        FakeRAGAdvisorService,
+    )
+
     response = client.post(
         "/chat",
         json={
@@ -151,12 +192,41 @@ def test_chat_returns_expected_fields(client: TestClient):
     )
     assert response.status_code == 200
     body = response.json()
-    assert "answer" in body and body["answer"]
+    assert captured["preferred_language"] == "en"
+    assert captured["crop"] == "tomato"
+    assert captured["context_hint"] == "Early Blight"
+    assert "Early blight can be managed" in body["answer"]
+    assert "Preventive advice:" in body["answer"]
+    assert "Management advice:" in body["answer"]
     assert body["language"] == "en"
-    assert "sources" in body and isinstance(body["sources"], list)
+    assert body["sources"] == ["ICAR Tomato IPM Guide (p. 4)"]
 
 
-def test_transcribe_non_empty_audio(client: TestClient):
+def test_transcribe_non_empty_audio(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    captured: dict = {}
+
+    sample_transcription = VoiceTranscriptionResponse(
+        text="టమాటా ఆకులపై పసుపు మచ్చలు ఉన్నాయి",
+        language="te",
+        detected_language_raw="telugu",
+        model_used="whisper-large-v3",
+        duration_seconds=3.2,
+    )
+
+    class FakeVoiceService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def transcribe(self, audio_input, *, file_name=None, language_hint=None):
+            captured["file_name"] = file_name
+            captured["language_hint"] = language_hint
+            return sample_transcription
+
+    monkeypatch.setattr(
+        "ai_service.modules.voice_transcribe.VoiceService",
+        FakeVoiceService,
+    )
+
     response = client.post(
         "/transcribe",
         files={"file": ("sample.wav", b"RIFF0000WAVEfake", "audio/wav")},
@@ -164,8 +234,19 @@ def test_transcribe_non_empty_audio(client: TestClient):
     )
     assert response.status_code == 200
     body = response.json()
-    assert "transcript" in body and body["transcript"]
+    assert captured["file_name"] == "sample.wav"
+    assert captured["language_hint"] == "te"
+    assert body["transcript"] == "టమాటా ఆకులపై పసుపు మచ్చలు ఉన్నాయి"
     assert body["language"] == "te"
+
+
+def test_transcribe_invalid_extension(client: TestClient):
+    response = client.post(
+        "/transcribe",
+        files={"file": ("notes.txt", b"not audio", "text/plain")},
+        data={"language": "en"},
+    )
+    assert response.status_code == 400
 
 
 def test_transcribe_empty_audio(client: TestClient):
