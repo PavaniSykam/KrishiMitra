@@ -1,5 +1,4 @@
 import sys
-import types
 from pathlib import Path
 from unittest.mock import patch
 
@@ -7,9 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+PROJECT_ROOT = BACKEND_DIR.parent
+for path_str in (str(PROJECT_ROOT), str(BACKEND_DIR)):
+    if path_str not in sys.path:
+        sys.path.insert(0, path_str)
 
+from ai_service.schemas import (
+    DiseaseHypothesis,
+    MultimodalAnalysisResponse,
+    ObservedSymptoms,
+    VisionDiagnosisResponse,
+)
 from app.config import settings
 from app.main import app
 
@@ -28,24 +35,71 @@ def test_health_check(client: TestClient):
 
 
 def test_upload_valid_png(client: TestClient, monkeypatch: pytest.MonkeyPatch):
-    def fake_diagnose_crop(image_path: str) -> dict:
-        return {
-            "status": "success",
-            "module": "Crop Image Disease Identification",
-            "analysis": (
-                "**1. Visible crop or plant identification.** Tomato\n"
-                "**2. Visible leaf symptoms.** Yellow spots and curling leaves\n"
-                "**3. Possible disease or condition.**\n"
-                "- **Tomato Late Blight**: Dark water-soaked lesions.\n"
-                "- **Early Blight**: Concentric rings on older leaves.\n"
-                "**5. Confidence level:** Medium\n"
+    sample_vision = VisionDiagnosisResponse(
+        crop="Tomato",
+        visible_symptoms=["Dark concentric spots on older leaves"],
+        possible_disease="Early blight",
+        image_quality="Acceptable",
+        alternative_diseases=["Nutrient deficiency"],
+        language="en",
+    )
+    sample_multimodal = MultimodalAnalysisResponse(
+        crop="Tomato",
+        growth_stage="vegetative",
+        language="en",
+        image_quality="Acceptable",
+        visible_symptoms=ObservedSymptoms(
+            from_image=["Dark concentric spots on older leaves"],
+            from_farmer=["yellow spots", "curling leaves"],
+            combined=["Dark concentric spots on older leaves", "yellow spots", "curling leaves"],
+        ),
+        inferred_disease="Early blight",
+        possible_diseases=[
+            DiseaseHypothesis(
+                name="Early blight",
+                reasoning="Concentric lesions fit early blight.",
+                matching_symptoms=["yellow spots"],
             ),
-            "note": "AI-generated preliminary assessment. Expert confirmation is required.",
-        }
+            DiseaseHypothesis(
+                name="Late blight",
+                reasoning="Could be considered if humidity is high.",
+                matching_symptoms=["curling leaves"],
+            ),
+        ],
+        alternative_explanations=["Nitrogen deficiency"],
+        growth_stage_notes="Monitor lower leaves closely during vegetative growth.",
+        assessment="Preliminary visual match. Possible, not confirmed.",
+        expert_consultation_note="Consult your local KVK officer before applying fungicides.",
+    )
 
-    fake_module = types.ModuleType("app.services.ai.diagnosis_service")
-    setattr(fake_module, "diagnose_crop", fake_diagnose_crop)
-    monkeypatch.setitem(sys.modules, "app.services.ai.diagnosis_service", fake_module)
+    captured: dict = {}
+
+    class FakeVisionService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def diagnose(self, image_input, *, preferred_language="en", crop_hint=None):
+            captured["image_bytes"] = image_input
+            captured["preferred_language"] = preferred_language
+            captured["crop_hint"] = crop_hint
+            return sample_vision
+
+    class FakeMultimodalService:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def analyze(self, request):
+            captured["multimodal_request"] = request
+            return sample_multimodal
+
+    monkeypatch.setattr(
+        "ai_service.modules.vision_diagnosis.VisionDiagnosisService",
+        FakeVisionService,
+    )
+    monkeypatch.setattr(
+        "ai_service.modules.multimodal_analysis.MultimodalAnalysisService",
+        FakeMultimodalService,
+    )
 
     response = client.post(
         "/upload",
@@ -54,17 +108,26 @@ def test_upload_valid_png(client: TestClient, monkeypatch: pytest.MonkeyPatch):
             "crop_type": "Tomato",
             "growth_stage": "vegetative",
             "symptoms": "yellow spots, curling leaves",
+            "language": "en",
         },
     )
     assert response.status_code == 200
     body = response.json()
+    assert captured["crop_hint"] == "tomato"
+    assert captured["preferred_language"] == "en"
+    assert captured["multimodal_request"].growth_stage == "vegetative"
     assert body["crop"] == "Tomato"
-    assert body["visible_symptoms"] == ["yellow spots", "curling leaves"]
-    assert body["possible_diseases"] == ["Tomato Late Blight", "Early Blight"]
+    assert body["visible_symptoms"] == [
+        "Dark concentric spots on older leaves",
+        "yellow spots",
+        "curling leaves",
+    ]
+    assert body["possible_diseases"] == ["Early blight", "Late blight"]
     assert body["confidence"] == 0.6
-    assert body["image_quality"] == "good"
-    assert "advisory_summary" in body and body["advisory_summary"]
-    assert "disclaimer" in body and body["disclaimer"]
+    assert body["image_quality"] == "acceptable"
+    assert "Growth stage note:" in body["advisory_summary"]
+    assert "Alternative possibilities:" in body["advisory_summary"]
+    assert "KVK" in body["disclaimer"]
 
 
 def test_upload_invalid_extension(client: TestClient):

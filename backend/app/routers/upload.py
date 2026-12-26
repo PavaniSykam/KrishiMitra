@@ -1,7 +1,6 @@
+import json
 import logging
-import os
-import re
-import tempfile
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -17,6 +16,14 @@ router = APIRouter(tags=["Upload"])
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png"}
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _ensure_project_root_on_path() -> None:
+    """Allow importing root `ai_service` when Uvicorn runs from inside `backend/`."""
+    root_str = str(PROJECT_ROOT)
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
 
 
 def _normalize_crop_name(crop_type: str) -> str:
@@ -27,93 +34,118 @@ def _normalize_crop_name(crop_type: str) -> str:
     return cleaned
 
 
-def _parse_confidence(analysis_text: str) -> float:
-    """Map Low/Medium/High confidence mentions from vision output to [0.0, 1.0]."""
-    match = re.search(
-        r"confidence(?:\s+level)?\s*[:\-]\s*\**\s*(low|medium|high)\b",
-        analysis_text,
-        flags=re.IGNORECASE,
-    )
-    if not match:
-        return 0.0
-    level = match.group(1).lower()
-    return {"low": 0.3, "medium": 0.6, "high": 0.85}.get(level, 0.0)
+def _parse_farmer_symptoms(symptoms: Optional[str]) -> list[str]:
+    if not symptoms:
+        return []
+    return [item.strip() for item in symptoms.split(",") if item.strip()]
 
 
-def _clean_disease_label(text: str) -> str:
-    """Strip markdown markers, punctuation, and extra whitespace from a candidate label."""
-    return text.strip(" \t*-•:.;,–—")
+def _run_ai_pipeline(
+    image_bytes: bytes,
+    *,
+    display_crop: str,
+    kb_crop: str,
+    growth_stage: Optional[str],
+    symptoms: Optional[str],
+    lang: str,
+) -> UploadResponse:
+    """Execute Module 1 (Vision) + Module 2 (Multimodal) from root `ai_service/`."""
+    _ensure_project_root_on_path()
 
+    # Lazy imports avoid loading FAISS/Groq dependencies during app startup.
+    from ai_service.groq_client import GroqClientWrapper, GroqConfigurationError
+    from ai_service.modules.multimodal_analysis import MultimodalAnalysisService
+    from ai_service.modules.vision_diagnosis import VisionDiagnosisService
+    from ai_service.schemas import MultimodalAnalysisRequest
 
-def _extract_possible_diseases(analysis_text: str, lang: str) -> list[str]:
-    """Extract possible disease names from inline or multi-line section headings."""
-    heading_match = re.search(
-        r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?(?:3\.[ \t]*)?(?:\*\*)?"
-        r"possible[ \t]+disease(?:[ \t]+or[ \t]+condition)?"
-        r"[.:\- \t]*(?:\*\*)?[.:\- \t]*(.*)$",
-        analysis_text,
-        flags=re.IGNORECASE | re.MULTILINE,
-    )
-    if heading_match:
-        results: list[str] = []
-        seen: set[str] = set()
+    groq_client = GroqClientWrapper()
+    vision_service = VisionDiagnosisService(groq_client=groq_client)
+    multimodal_service = MultimodalAnalysisService(groq_client=groq_client)
 
-        def _add(label: str) -> None:
-            cleaned = _clean_disease_label(label)
-            key = cleaned.lower()
-            if cleaned and key not in seen:
-                seen.add(key)
-                results.append(cleaned)
-
-        inline_text = _clean_disease_label(heading_match.group(1))
-        if inline_text:
-            bold_inline = re.findall(r"\*\*([^*]+)\*\*", heading_match.group(1))
-            if bold_inline:
-                for item in bold_inline:
-                    _add(item)
-            else:
-                _add(inline_text)
-
-        section_body = analysis_text[heading_match.end():]
-        next_heading = re.search(
-            r"^[ \t]*(?:#{1,6}[ \t]+|\*{0,2}\d+\.[ \t]+|\*{0,2}other[ \t]+possible[ \t]+causes)",
-            section_body,
-            flags=re.IGNORECASE | re.MULTILINE,
+    try:
+        vision_output = vision_service.diagnose(
+            image_bytes,
+            preferred_language=lang,
+            crop_hint=kb_crop,
         )
-        if next_heading:
-            section_body = section_body[: next_heading.start()]
 
-        for line in section_body.splitlines():
-            bullet_match = re.match(r"^[ \t]*[-*•][ \t]+(.+)$", line)
-            if not bullet_match:
-                continue
-            item_text = bullet_match.group(1).strip()
-            bold_match = re.search(r"\*\*([^*]+)\*\*", item_text)
-            if bold_match:
-                _add(bold_match.group(1))
-            else:
-                short_name = re.split(r"[:(\u2013\u2014]|\s-\s", item_text, maxsplit=1)[0]
-                _add(short_name)
+        request = MultimodalAnalysisRequest(
+            vision_output=vision_output,
+            farmer_symptoms=symptoms or "",
+            crop_type=display_crop,
+            growth_stage=growth_stage.strip() if growth_stage and growth_stage.strip() else "Unknown",
+            preferred_language=lang,
+        )
+        multimodal_output = multimodal_service.analyze(request)
+    except GroqConfigurationError as exc:
+        logger.error("AI diagnosis unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="AI diagnosis service is not configured (missing GROQ_API_KEY).",
+        ) from exc
 
-        if not results and section_body.strip():
-            for bold_item in re.findall(r"\*\*([^*]+)\*\*", section_body):
-                _add(bold_item)
+    visible_symptoms = list(multimodal_output.visible_symptoms.combined)
+    if not visible_symptoms:
+        visible_symptoms = _parse_farmer_symptoms(symptoms)
 
-        if results:
-            return results
+    possible_diseases = [item.name for item in multimodal_output.possible_diseases if item.name.strip()]
+    if not possible_diseases:
+        inferred = (multimodal_output.inferred_disease or "").strip()
+        if inferred:
+            possible_diseases = [inferred]
+        else:
+            possible_diseases = (
+                ["ప్రాథమిక AI విశ్లేషణ సారాంశాన్ని చూడండి"]
+                if lang == "te"
+                else ["See advisory summary for preliminary assessment"]
+            )
 
-    return (
-        ["ప్రాథమిక AI విశ్లేషణ సారాంశాన్ని చూడండి"]
-        if lang == "te"
-        else ["See advisory summary for preliminary assessment"]
+    inferred_lower = (multimodal_output.inferred_disease or "").strip().lower()
+    is_poor = multimodal_output.image_quality == "Poor"
+    is_inconclusive = inferred_lower in {"insufficient information", "unable to assess", ""}
+    # ai_service intentionally avoids uncalibrated probabilities; use a conservative indicator score.
+    confidence = 0.0 if (is_poor or is_inconclusive) else 0.6
+
+    summary_parts: list[str] = []
+    if is_poor and vision_output.retake_prompt:
+        summary_parts.append(vision_output.retake_prompt)
+    if multimodal_output.assessment:
+        summary_parts.append(multimodal_output.assessment)
+    if multimodal_output.growth_stage_notes:
+        stage_label = "పెరుగుదల దశ గమనిక" if lang == "te" else "Growth stage note"
+        summary_parts.append(f"{stage_label}: {multimodal_output.growth_stage_notes}")
+    if multimodal_output.alternative_explanations:
+        alt_label = "ఇతర సంభావ్య కారణాలు" if lang == "te" else "Alternative possibilities"
+        summary_parts.append(
+            f"{alt_label}: {', '.join(multimodal_output.alternative_explanations)}"
+        )
+
+    advisory_summary = "\n\n".join(part.strip() for part in summary_parts if part and part.strip())
+    if not advisory_summary:
+        advisory_summary = (
+            "ప్రాథమిక విశ్లేషణ పూర్తయింది."
+            if lang == "te"
+            else "Preliminary multimodal assessment completed."
+        )
+
+    disclaimer = (
+        multimodal_output.expert_consultation_note.strip()
+        or (
+            "ఈ AI ఫలితం ప్రాథమిక మార్గదర్శకత్వం మాత్రమే. మందులు వాడే ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి."
+            if lang == "te"
+            else "Possible, not confirmed. Expert confirmation is required."
+        )
     )
 
-
-def _infer_image_quality(analysis_text: str) -> str:
-    lowered = analysis_text.lower()
-    if any(word in lowered for word in ("unclear", "blurry", "out of focus", "too dark", "low quality")):
-        return "poor"
-    return "good"
+    return UploadResponse(
+        crop=multimodal_output.crop or display_crop,
+        visible_symptoms=visible_symptoms,
+        possible_diseases=possible_diseases,
+        confidence=confidence,
+        image_quality=multimodal_output.image_quality.lower(),
+        advisory_summary=advisory_summary,
+        disclaimer=disclaimer,
+    )
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -124,7 +156,7 @@ async def upload_crop_image(
     symptoms: Optional[str] = Form(default=None),
     language: str = Form(default="en"),
 ) -> UploadResponse:
-    """Accept a crop image and metadata, then run AI vision diagnosis."""
+    """Accept a crop image and metadata, then run the `ai_service` multimodal pipeline."""
     filename = file.filename or ""
     extension = Path(filename).suffix.lower()
     content_type = (file.content_type or "").lower()
@@ -151,40 +183,30 @@ async def upload_crop_image(
     kb_crop = _normalize_crop_name(display_crop)
     lang = "te" if language.strip().lower() == "te" else "en"
 
-    parsed_symptoms = (
-        [item.strip() for item in symptoms.split(",") if item.strip()]
-        if symptoms
-        else (
-            ["రైతు లక్షణాలు ఇవ్వలేదు - AI పరిశీలన చూడండి"]
-            if lang == "te"
-            else ["No farmer-reported symptoms provided; see advisory summary"]
-        )
-    )
-
-    temp_path: Optional[str] = None
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=extension) as temp_file:
-            temp_file.write(image_bytes)
-            temp_path = temp_file.name
-
-        # Lazy import so missing GROQ_API_KEY does not crash app startup.
-        from app.services.ai.diagnosis_service import diagnose_crop
-
-        # Note: diagnose_crop currently accepts only image_path: str.
-        # kb_crop, growth_stage, symptoms, and lang are retained for response metadata
-        # and future multimodal/ai_service integration.
-        result = await run_in_threadpool(diagnose_crop, temp_path)
-    except ValueError as exc:
+        return await run_in_threadpool(
+            _run_ai_pipeline,
+            image_bytes,
+            display_crop=display_crop,
+            kb_crop=kb_crop,
+            growth_stage=growth_stage,
+            symptoms=symptoms,
+            lang=lang,
+        )
+    except HTTPException:
+        raise
+    except (ValueError, json.JSONDecodeError) as exc:
         detail = str(exc)
         if "GROQ_API_KEY" in detail:
-            logger.error("Vision diagnosis unavailable: GROQ_API_KEY is not configured.")
+            logger.error("AI diagnosis unavailable: GROQ_API_KEY is not configured.")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="AI diagnosis service is not configured (missing GROQ_API_KEY).",
             ) from exc
+        logger.warning("AI diagnosis returned invalid output: %s", exc)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=detail,
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AI image diagnosis returned an invalid response. Please try again.",
         ) from exc
     except Exception as exc:
         logger.exception("AI diagnosis failed for crop '%s' (lang=%s): %s", kb_crop, lang, exc)
@@ -192,35 +214,3 @@ async def upload_crop_image(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="AI image diagnosis failed. Please try again later.",
         ) from exc
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
-
-    analysis_text = str(result.get("analysis") or "").strip()
-    if not analysis_text:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="AI image diagnosis returned an empty response.",
-        )
-
-    note = str(result.get("note") or "").strip()
-    disclaimer = (
-        "ఈ AI ఫలితం ప్రాథమిక మార్గదర్శకత్వం మాత్రమే. మందులు వాడే ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి."
-        if lang == "te"
-        else (
-            note
-            or "AI-generated preliminary assessment. Expert confirmation is required."
-        )
-    )
-
-    stage_prefix = f"[Growth stage: {growth_stage.strip()}]\n\n" if growth_stage and growth_stage.strip() else ""
-
-    return UploadResponse(
-        crop=display_crop,
-        visible_symptoms=parsed_symptoms,
-        possible_diseases=_extract_possible_diseases(analysis_text, lang),
-        confidence=_parse_confidence(analysis_text),
-        image_quality=_infer_image_quality(analysis_text),
-        advisory_summary=f"{stage_prefix}{analysis_text}",
-        disclaimer=disclaimer,
-    )
