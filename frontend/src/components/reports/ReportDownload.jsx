@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { downloadReportPDF } from '../../services/reportService'
-import { useLanguage } from '../../contexts/LanguageContext'
-import { useToast } from '../common/Toast'
+import { useLanguage } from '../../contexts/languageUtils'
+import { useToast } from '../common/toastContext'
 
 export default function ReportDownload({ report, label, variant = 'outline' }) {
   const { language, t } = useLanguage()

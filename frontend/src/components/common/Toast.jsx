@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 
-const ToastContext = createContext(null)
+import { ToastContext } from './toastContext'
 
 const STYLES = {
   success: 'bg-white border-[#166534]/30 text-[#14532d]',
@@ -89,12 +89,5 @@ export function ToastContainer({ toasts, onDismiss }) {
   )
 }
 
-export function useToast() {
-  const ctx = useContext(ToastContext)
-  if (!ctx) {
-    throw new Error('useToast must be used within a ToastProvider')
-  }
-  return ctx
-}
 
 export default ToastContainer

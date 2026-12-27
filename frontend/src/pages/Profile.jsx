@@ -2,11 +2,11 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Eye, EyeOff, Loader2, LogOut, Pencil, Trash2 } from 'lucide-react'
 import farmerAvatarImg from '../assets/farmer-avatar.png'
-import { useAuth } from '../contexts/AuthContext'
-import { useLanguage } from '../contexts/LanguageContext'
+import { useAuth } from '../contexts/authContextStore'
+import { useLanguage } from '../contexts/languageUtils'
 import { CROP_OPTIONS } from '../services/diagnosisService'
 import LanguageSelector from '../components/common/LanguageSelector'
-import { useToast } from '../components/common/Toast'
+import { useToast } from '../components/common/toastContext'
 
 function getStrength(password) {
   if (!password) return { width: 0, text: '', color: 'bg-gray-200' }
@@ -154,13 +154,6 @@ export default function Profile() {
 
   const strength = getStrength(newPassword)
   const displayName = user?.fullName || (language === 'te' ? 'రైతు' : 'Farmer')
-  const initials = displayName
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
   return (
     <div className="space-y-6">
       <div>

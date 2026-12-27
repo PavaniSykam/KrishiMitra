@@ -1,5 +1,5 @@
 import { Square, Volume2, VolumeX } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 export default function SpeechOutput({
   text,

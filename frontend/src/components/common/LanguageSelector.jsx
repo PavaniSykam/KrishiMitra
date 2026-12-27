@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 export default function LanguageSelector({ value, onChange, compact = false, className = '' }) {
   const { language, setLanguage } = useLanguage()

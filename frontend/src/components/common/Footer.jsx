@@ -1,4 +1,4 @@
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 export default function Footer() {
   const { t } = useLanguage()

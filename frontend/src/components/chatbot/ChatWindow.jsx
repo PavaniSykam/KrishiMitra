@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Loader2, MessageSquareText } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 import ChatMessage from './ChatMessage'
 
 export default function ChatWindow({

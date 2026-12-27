@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getAuthToken } from '../services/api'
 import {
   continueAsGuest as guestService,
@@ -12,7 +12,7 @@ import {
   updateUserProfile,
 } from '../services/authService'
 
-const AuthContext = createContext(null)
+import { AuthContext } from './authContextStore'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getCurrentUser())
@@ -112,12 +112,4 @@ export function AuthProvider({ children }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
-  return ctx
 }

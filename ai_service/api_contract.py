@@ -17,14 +17,20 @@ from pydantic import BaseModel, Field
 from .groq_client import GroqClientWrapper, GroqConfigurationError
 from .modules import (
     AudioValidationError,
+    CropHealthMonitorService,
     MultimodalAnalysisService,
     RAGAdvisorService,
     ReportService,
     VisionDiagnosisService,
     VoiceService,
+    WeatherAdvisoryService,
+    WeatherLocationError,
+    WeatherServiceError,
 )
 from .modules.voice_transcribe import VoiceServiceError
 from .schemas import (
+    CropHealthAnalysisRequest,
+    CropHealthAnalysisResponse,
     DiagnosisReport,
     MultimodalAnalysisRequest,
     MultimodalAnalysisResponse,
@@ -32,6 +38,8 @@ from .schemas import (
     VisionDiagnosisResponse,
     VoiceAdvisoryResponse,
     VoiceTranscriptionResponse,
+    WeatherAdvisoryRequest,
+    WeatherAdvisoryResponse,
 )
 
 
@@ -132,6 +140,8 @@ def create_router(
     rag_advisor: RAGAdvisorService | None = None,
     voice_service: VoiceService | None = None,
     report_service: ReportService | None = None,
+    weather_service: WeatherAdvisoryService | None = None,
+    health_monitor_service: CropHealthMonitorService | None = None,
 ):
     """Create a FastAPI APIRouter wired to KrishiMitra Phase 1 AI & RAG services."""
     groq = GroqClientWrapper()
@@ -140,6 +150,8 @@ def create_router(
     rag = rag_advisor or RAGAdvisorService(groq_client=groq)
     voice = voice_service or VoiceService(groq_client=groq, rag_advisor=rag)
     reports = report_service or ReportService()
+    weather = weather_service or WeatherAdvisoryService(groq_client=groq, rag_advisor=rag)
+    health_monitor = health_monitor_service or CropHealthMonitorService(groq_client=groq)
 
     router = APIRouter(prefix=prefix, tags=["KrishiMitra AI & RAG (Phase 1)"])
 
@@ -278,5 +290,45 @@ def create_router(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+    @router.post("/weather/advise", response_model=WeatherAdvisoryResponse)
+    def weather_advise(payload: WeatherAdvisoryRequest) -> WeatherAdvisoryResponse:
+        try:
+            return weather.advise(payload)
+        except WeatherLocationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except WeatherServiceError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        except (ValueError, json.JSONDecodeError) as exc:
+            logger.warning("Weather advisory returned invalid JSON (error_type=%s)", type(exc).__name__)
+            raise HTTPException(
+                status_code=502,
+                detail="Weather advisory returned an invalid response. Please try again.",
+            ) from None
+        except Exception as exc:
+            mapped = _map_groq_http_error(exc, "Weather advisory")
+            if mapped is not None:
+                raise mapped from None
+            raise
+
+
+    @router.post("/health-monitor/analyze", response_model=CropHealthAnalysisResponse)
+    def health_monitor_analyze(payload: CropHealthAnalysisRequest) -> CropHealthAnalysisResponse:
+        try:
+            return health_monitor.analyze(payload)
+        except (ValueError, json.JSONDecodeError) as exc:
+            logger.warning(
+                "Crop health monitor returned invalid JSON (error_type=%s)", type(exc).__name__
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Crop health monitor returned an invalid response. Please try again.",
+            ) from None
+        except Exception as exc:
+            mapped = _map_groq_http_error(exc, "Crop health monitor")
+            if mapped is not None:
+                raise mapped from None
+            raise
 
     return router

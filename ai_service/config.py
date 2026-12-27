@@ -7,11 +7,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
-
-load_dotenv()
-
 AI_SERVICE_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = AI_SERVICE_ROOT.parent
+
+load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
 DEFAULT_ASSESSMENT_DISCLAIMER_EN = (
     "Possible, not confirmed. Not a calibrated medical-style probability; "
@@ -38,6 +37,17 @@ RETAKE_IMAGE_PROMPT_EN = (
     "natural daylight, hold the camera steady 15-25 cm from the affected leaf, keep the leaf "
     "in sharp focus, and avoid shadows or glare."
 )
+DEFAULT_WEATHER_DISCLAIMER_EN = (
+    "Weather-based advisory is preliminary guidance based on current observations and forecast data. "
+    "Weather conditions alone do not confirm any crop disease; consult your local KVK or Agricultural Officer "
+    "before high-risk interventions or chemical applications."
+)
+DEFAULT_WEATHER_DISCLAIMER_TE = (
+    "వాతావరణ ఆధారిత సలహా ప్రస్తుత పరిశీలనలు మరియు అంచనా డేటాపై ఆధారపడిన ప్రాథమిక మార్గదర్శకత్వం మాత్రమే. "
+    "వాతావరణం మాత్రమే ఏ పంట తెగులును నిర్ధారించదు; అధిక-ప్రమాద చర్యలు లేదా రసాయన మందులు వాడే ముందు "
+    "దయచేసి మీ సమీప KVK లేదా వ్యవసాయ అధికారిని సంప్రదించండి."
+)
+
 RETAKE_IMAGE_PROMPT_TE = (
     "ఖచ్చితమైన విశ్లేషణకు ఫోటో స్పష్టంగా లేదు. దయచేసి ప్రకాశవంతమైన పగటి వెలుతురులో, "
     "ప్రభావిత ఆకుకు 15-25 సెం.మీ దూరం నుండి ఫోటో తీయండి. కెమెరా కదలకుండా ఉంచి, "
@@ -95,6 +105,24 @@ class Settings:
         default_factory=lambda: _resolve_path(
             os.getenv("AGRICULTURE_INDEX_DIR", "ai_service/index_store")
         )
+    )
+
+    # Weather (Open-Meteo, Module 5)
+    open_meteo_forecast_url: str = field(
+        default_factory=lambda: os.getenv(
+            "OPEN_METEO_FORECAST_URL", "https://api.open-meteo.com/v1/forecast"
+        )
+    )
+    open_meteo_geocoding_url: str = field(
+        default_factory=lambda: os.getenv(
+            "OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search"
+        )
+    )
+    weather_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("WEATHER_TIMEOUT_SECONDS", "15"))
+    )
+    weather_forecast_days: int = field(
+        default_factory=lambda: int(os.getenv("WEATHER_FORECAST_DAYS", "5"))
     )
 
     # Audio validation (Groq Whisper limit is 25 MB)

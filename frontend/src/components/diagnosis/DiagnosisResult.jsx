@@ -1,9 +1,24 @@
-import { AlertTriangle, Camera, CheckCircle2, ListChecks } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  ListChecks,
+  Save,
+  Loader2,
+  Check
+} from 'lucide-react'
+
+import { useLanguage } from '../../contexts/languageUtils'
 import ConfidenceIndicator from './ConfidenceIndicator'
 import ReportDownload from '../reports/ReportDownload'
 
-export default function DiagnosisResult({ result }) {
+export default function DiagnosisResult({
+  result,
+  onSaveCheckup,
+  isSaving = false,
+  isSaved = false
+}) {
   const { t, language } = useLanguage()
 
   if (!result) return null
@@ -20,11 +35,16 @@ export default function DiagnosisResult({ result }) {
           <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[#2D6A4F] mb-1">
             {t.diagnosis.likelyCondition} • {result.id}
           </span>
-          <h2 className="text-xl font-bold text-gray-900">{result.condition}</h2>
+
+          <h2 className="text-xl font-bold text-gray-900">
+            {result.condition}
+          </h2>
+
           <p className="mt-1 text-sm text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{cropLabel}</span>
             <span>•</span>
             <span>{result.date}</span>
+
             {result.imageQuality && (
               <>
                 <span>•</span>
@@ -68,6 +88,7 @@ export default function DiagnosisResult({ result }) {
             <ListChecks className="h-4 w-4 text-[#166534]" />
             {language === 'te' ? 'కనిపించే లక్షణాలు' : 'Visible Symptoms'}
           </h3>
+
           <div className="flex flex-wrap gap-2">
             {visibleSymptoms.map((symptom, index) => (
               <span
@@ -87,9 +108,13 @@ export default function DiagnosisResult({ result }) {
             <CheckCircle2 className="h-4 w-4 text-[#166534]" />
             {language === 'te' ? 'అనుమానిత వ్యాధులు' : 'Possible Diseases'}
           </h3>
+
           <ul className="space-y-2">
             {possibleDiseases.map((disease, index) => (
-              <li key={index} className="flex items-start gap-2.5 text-sm text-gray-700 leading-relaxed">
+              <li
+                key={index}
+                className="flex items-start gap-2.5 text-sm text-gray-700 leading-relaxed"
+              >
                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-bold mt-0.5">
                   {index + 1}
                 </span>
@@ -104,6 +129,31 @@ export default function DiagnosisResult({ result }) {
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#D97706]" />
         <p>{result.disclaimer}</p>
       </div>
+
+      {/* Save Checkup Button */}
+      <button
+        type="button"
+        onClick={onSaveCheckup}
+        disabled={isSaving || isSaved}
+        className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B4332] text-sm font-semibold text-white hover:bg-[#143326] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {isSaving ? (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" />
+            {language === 'te' ? 'సేవ్ అవుతోంది...' : 'Saving Checkup...'}
+          </>
+        ) : isSaved ? (
+          <>
+            <Check className="h-5 w-5" />
+            {language === 'te' ? 'సేవ్ అయింది' : 'Checkup Saved'}
+          </>
+        ) : (
+          <>
+            <Save className="h-5 w-5" />
+            {language === 'te' ? 'చెకప్ సేవ్ చేయండి' : 'Save Checkup'}
+          </>
+        )}
+      </button>
     </div>
   )
 }

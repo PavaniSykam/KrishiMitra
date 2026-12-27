@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { AuthProvider } from './contexts/AuthContext'
+import { useAuth } from './contexts/authContextStore'
 import { LanguageProvider } from './contexts/LanguageContext'
 import { ToastProvider } from './components/common/Toast'
 import Navbar from './components/common/Navbar'
@@ -10,6 +11,9 @@ import Home from './pages/Home'
 import Diagnosis from './pages/Diagnosis'
 import Chatbot from './pages/Chatbot'
 import Reports from './pages/Reports'
+import Schemes from './pages/Schemes'
+import Weather from './pages/Weather'
+import CropHealthMonitor from './pages/CropHealthMonitor'
 import Profile from './pages/Profile'
 import greenFields from './assets/green-fields.jpg'
 
@@ -74,6 +78,30 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Chatbot />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/health-monitor"
+                element={
+                  <ProtectedRoute>
+                    <CropHealthMonitor />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/weather"
+                element={
+                  <ProtectedRoute>
+                    <Weather />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/schemes"
+                element={
+                  <ProtectedRoute>
+                    <Schemes />
                   </ProtectedRoute>
                 }
               />

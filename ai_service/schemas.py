@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from .config import (
     DEFAULT_ASSESSMENT_DISCLAIMER_EN,
     DEFAULT_EXPERT_NOTE_EN,
+    DEFAULT_WEATHER_DISCLAIMER_EN,
 )
 from .language import LanguageCode
 
@@ -112,7 +113,9 @@ class DiseaseHypothesis(BaseModel):
     """An AI-inferred possible disease or alternative explanation."""
 
     name: str
-    reasoning: str
+    reasoning: str = ""
+    likelihood: str = "Primary"
+    short_reason: str = ""
     matching_symptoms: list[str] = Field(default_factory=list)
     likelihood_note: str = Field(
         default="Possible, not confirmed. Not a calibrated medical-style probability."
@@ -206,6 +209,7 @@ class MultimodalAnalysisResponse(BaseModel):
     confidence_label: str = "Uncertain"
     severity: str = "Unknown"
     one_line_summary: str = ""
+    advisory_summary: str = ""
     what_we_see: list[str] = Field(
         default_factory=list,
         description="Farmer-friendly observed symptoms strictly grounded in image + farmer input.",
@@ -347,3 +351,142 @@ class DiagnosisReport(BaseModel):
     def to_json(self, indent: int = 2) -> str:
         """Return a UTF-8 JSON string (preserving Telugu script unescaped)."""
         return self.model_dump_json(indent=indent)
+
+# ---------------------------------------------------------------------------
+# Module 5: Weather-Based Crop Advisory (Open-Meteo + RAG + Groq LLM)
+# ---------------------------------------------------------------------------
+
+
+class WeatherAdvisoryRequest(BaseModel):
+    """Input payload for Module 5 weather-based crop advisory."""
+
+    location: str | None = Field(
+        default=None,
+        description="Farmer location/district name (e.g., 'Guntur, Andhra Pradesh').",
+    )
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    crop: str = Field(..., min_length=1, description="Target crop name (e.g., Tomato, Chilli, Cotton).")
+    growth_stage: str = Field(default="Unknown")
+    preferred_language: str = Field(default="en")
+
+
+class CurrentWeatherObservation(BaseModel):
+    """Observed/current weather conditions from Open-Meteo (distinct from forecast)."""
+
+    observed_at: str | None = None
+    temperature_c: float | None = None
+    humidity_percent: float | None = None
+    precipitation_mm: float | None = None
+    wind_speed_kmh: float | None = None
+
+
+class WeatherForecastSummary(BaseModel):
+    """Multi-day forecast summary from Open-Meteo (distinct from current observation)."""
+
+    days: int
+    temp_min_c: float | None = None
+    temp_max_c: float | None = None
+    total_rainfall_mm: float | None = None
+    max_precipitation_probability_percent: float | None = None
+    max_humidity_percent: float | None = None
+    max_wind_speed_kmh: float | None = None
+
+
+class WeatherRiskAlert(BaseModel):
+    """Deterministic weather risk flag derived from observed and forecast metrics."""
+
+    risk_type: str
+    severity: Literal["low", "medium", "high"]
+    title: str
+    detail: str
+
+
+class WeatherAdvisoryResponse(BaseModel):
+    """Structured Module 5 weather-based crop advisory response."""
+
+    location_name: str
+    latitude: float
+    longitude: float
+    crop: str
+    growth_stage: str = "Unknown"
+    language: LanguageCode = "en"
+    current_weather: CurrentWeatherObservation
+    forecast_summary: WeatherForecastSummary
+    weather_risks: list[WeatherRiskAlert] = Field(default_factory=list)
+    irrigation_advice: list[str] = Field(default_factory=list)
+    crop_protection_advice: list[str] = Field(default_factory=list)
+    summary: str = ""
+    citations: list[Citation] = Field(default_factory=list)
+    rag_grounded: bool = False
+    expert_consultation_note: str = DEFAULT_EXPERT_NOTE_EN
+    disclaimer: str = DEFAULT_WEATHER_DISCLAIMER_EN
+    model_used: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Module 6: Crop Health Monitoring and History
+# ---------------------------------------------------------------------------
+
+HealthTrend = Literal["improving", "stable", "worsening", "insufficient_history"]
+
+
+class DiagnosisHistoryEntry(BaseModel):
+    """A single timestamped crop diagnosis snapshot for longitudinal monitoring."""
+
+    diagnosis_id: str | None = None
+    crop: str = Field(..., min_length=1)
+    growth_stage: str = Field(default="Unknown")
+    visible_symptoms: list[str] = Field(default_factory=list)
+    possible_diseases: list[str] = Field(default_factory=list)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    image_quality: str = Field(default="Acceptable")
+    advisory_summary: str = Field(default="")
+    recorded_at: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+
+
+class SymptomComparison(BaseModel):
+    """Deterministic comparison between previous and current diagnosis snapshots."""
+
+    previous_recorded_at: str
+    current_recorded_at: str
+    previous_symptoms: list[str] = Field(default_factory=list)
+    current_symptoms: list[str] = Field(default_factory=list)
+    new_symptoms: list[str] = Field(default_factory=list)
+    persistent_symptoms: list[str] = Field(default_factory=list)
+    resolved_symptoms: list[str] = Field(default_factory=list)
+    previous_diseases: list[str] = Field(default_factory=list)
+    current_diseases: list[str] = Field(default_factory=list)
+    disease_changed: bool = False
+    confidence_delta: float | None = None
+
+
+class CropHealthAnalysisRequest(BaseModel):
+    """Input payload for Module 6 crop health trend analysis."""
+
+    crop: str = Field(..., min_length=1)
+    records: list[DiagnosisHistoryEntry] = Field(default_factory=list)
+    preferred_language: str = Field(default="en")
+
+
+class CropHealthAnalysisResponse(BaseModel):
+    """Structured Module 6 output with symptom diff, timeline, and AI trend analysis."""
+
+    crop: str
+    language: LanguageCode = "en"
+    trend: HealthTrend
+    records_analyzed: int
+    symptom_comparison: SymptomComparison | None = None
+    timeline: list[DiagnosisHistoryEntry] = Field(default_factory=list)
+    ai_explanation: str = ""
+    recommended_actions: list[str] = Field(default_factory=list)
+    expert_consultation_note: str = DEFAULT_EXPERT_NOTE_EN
+    disclaimer: str = DEFAULT_ASSESSMENT_DISCLAIMER_EN
+    model_used: str | None = None
+
+    @field_validator("disclaimer", mode="after")
+    @classmethod
+    def _enforce_disclaimer(cls, v: str) -> str:
+        return ensure_assessment_disclaimer(v)

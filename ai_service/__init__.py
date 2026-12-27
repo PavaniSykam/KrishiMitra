@@ -4,16 +4,25 @@ from .config import Settings, get_settings
 from .groq_client import GroqAvailabilityReport, GroqClientWrapper, GroqConfigurationError
 from .modules import (
     AudioValidationError,
+    CropHealthMonitorService,
     MultimodalAnalysisService,
     RAGAdvisorService,
     RagIndex,
     ReportService,
     VisionDiagnosisService,
     VoiceService,
+    WeatherAdvisoryService,
+    WeatherLocationError,
+    WeatherServiceError,
 )
 from .observability import ObservabilityClient, observe_operation
 from .schemas import (
     Citation,
+    CropHealthAnalysisRequest,
+    CropHealthAnalysisResponse,
+    DiagnosisHistoryEntry,
+    HealthTrend,
+    SymptomComparison,
     DiagnosisReport,
     DiseaseHypothesis,
     DocumentChunk,
@@ -26,10 +35,21 @@ from .schemas import (
     VisionDiagnosisResponse,
     VoiceAdvisoryResponse,
     VoiceTranscriptionResponse,
+    WeatherAdvisoryRequest,
+    WeatherAdvisoryResponse,
+    WeatherForecastSummary,
+    WeatherRiskAlert,
+    CurrentWeatherObservation,
 )
 
 __all__ = [
     "AudioValidationError",
+    "CropHealthAnalysisRequest",
+    "CropHealthAnalysisResponse",
+    "CropHealthMonitorService",
+    "DiagnosisHistoryEntry",
+    "HealthTrend",
+    "SymptomComparison",
     "Citation",
     "DiagnosisReport",
     "DiseaseHypothesis",
@@ -52,7 +72,15 @@ __all__ = [
     "VisionDiagnosisService",
     "VoiceAdvisoryResponse",
     "VoiceService",
+    "CurrentWeatherObservation",
     "VoiceTranscriptionResponse",
+    "WeatherAdvisoryRequest",
+    "WeatherAdvisoryResponse",
+    "WeatherAdvisoryService",
+    "WeatherForecastSummary",
+    "WeatherLocationError",
+    "WeatherRiskAlert",
+    "WeatherServiceError",
     "get_settings",
     "observe_operation",
 ]

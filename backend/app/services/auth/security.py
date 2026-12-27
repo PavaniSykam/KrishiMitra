@@ -49,6 +49,11 @@ def _require_jwt_secret() -> str:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="JWT_SECRET is not configured on the server.",
         )
+    if settings.JWT_ALGORITHM.strip().upper() == "HS256" and len(secret.encode("utf-8")) < 32:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="JWT_SECRET must be at least 32 bytes for HS256.",
+        )
     return secret
 
 

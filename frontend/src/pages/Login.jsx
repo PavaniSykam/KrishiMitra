@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react'
 import logoImg from '../assets/logo.png'
 import heroFarmerImg from '../assets/hero-farmer.jpg'
-import { useAuth } from '../contexts/AuthContext'
-import { useLanguage } from '../contexts/LanguageContext'
+import { useAuth } from '../contexts/authContextStore'
+import { useLanguage } from '../contexts/languageUtils'
 import { resetPassword, sendPasswordResetCode } from '../services/authService'
 import LanguageSelector from '../components/common/LanguageSelector'
-import { useToast } from '../components/common/Toast'
+import { useToast } from '../components/common/toastContext'
 
 function getPasswordStrength(password) {
   if (!password) return { level: 0, label: '', color: 'bg-gray-200' }

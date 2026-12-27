@@ -1,5 +1,5 @@
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 function formatFileSize(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`

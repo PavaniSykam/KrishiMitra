@@ -5,7 +5,7 @@ import {
   localizeCropName,
   localizeIssueText,
   useLanguage,
-} from '../contexts/LanguageContext'
+} from '../contexts/languageUtils'
 import { fetchReports } from '../services/reportService'
 import { CROP_OPTIONS } from '../services/diagnosisService'
 import ConfidenceIndicator from '../components/diagnosis/ConfidenceIndicator'
@@ -15,19 +15,21 @@ export default function Reports() {
   const { t, language } = useLanguage()
   const [reports, setReports] = useState([])
   const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [cropFilter, setCropFilter] = useState('All')
 
   useEffect(() => {
     let active = true
-    setIsLoading(true)
     fetchReports()
       .then((data) => {
-        if (active) setReports(data)
+        if (active) {
+          setReports(data)
+          setLoadFailed(false)
+        }
       })
       .catch(() => {
-        if (active) setError(t.reports.loadError)
+        if (active) setLoadFailed(true)
       })
       .finally(() => {
         if (active) setIsLoading(false)
@@ -36,6 +38,8 @@ export default function Reports() {
       active = false
     }
   }, [])
+
+  const error = loadFailed ? t.reports.loadError : ''
 
   const filteredReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()

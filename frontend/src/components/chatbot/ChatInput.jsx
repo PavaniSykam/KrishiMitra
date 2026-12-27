@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, Send } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 import VoiceInput from '../voice/VoiceInput'
 
 export default function ChatInput({

@@ -1,40 +1,44 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Loader2, ScanSearch } from 'lucide-react'
 import cardDiagnoseImg from '../assets/card-diagnose.png'
-import { useLanguage } from '../contexts/LanguageContext'
+import { useLanguage } from '../contexts/languageUtils'
 import { analyzeCrop } from '../services/diagnosisService'
 import { addReportFromDiagnosis } from '../services/reportService'
+import { saveDiagnosisHistory } from '../services/historyService'
 import ImageUploader from '../components/upload/ImageUploader'
 import ImagePreview from '../components/upload/ImagePreview'
 import CropSelector from '../components/upload/CropSelector'
 import SymptomForm from '../components/diagnosis/SymptomForm'
 import DiagnosisResult from '../components/diagnosis/DiagnosisResult'
-import { useToast } from '../components/common/Toast'
+import { useToast } from '../components/common/toastContext'
 
 export default function Diagnosis() {
   const { language, t } = useLanguage()
   const { showToast } = useToast()
 
   const [imageFile, setImageFile] = useState(null)
-  const [previewUrl, setPreviewUrl] = useState('')
   const [cropType, setCropType] = useState('Rice')
   const [symptoms, setSymptoms] = useState('')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
 
+  const previewUrl = useMemo(
+    () => (imageFile ? URL.createObjectURL(imageFile) : ''),
+    [imageFile]
+  )
+
   useEffect(() => {
-    if (!imageFile) {
-      setPreviewUrl('')
-      return undefined
-    }
-    const url = URL.createObjectURL(imageFile)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [imageFile])
+    if (!previewUrl) return undefined
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
 
   const handleAnalyze = async () => {
     setError('')
+
     if (!imageFile) {
       setError(
         language === 'te'
@@ -45,6 +49,8 @@ export default function Diagnosis() {
     }
 
     setIsAnalyzing(true)
+    setIsSaved(false)
+
     try {
       const analysis = await analyzeCrop({
         imageFile,
@@ -52,8 +58,10 @@ export default function Diagnosis() {
         symptoms,
         language,
       })
+
       setResult(analysis)
       addReportFromDiagnosis(analysis)
+
       showToast(
         language === 'te'
           ? 'విశ్లేషణ పూర్తయింది మరియు నివేదిక సేవ్ చేయబడింది.'
@@ -69,23 +77,57 @@ export default function Diagnosis() {
     }
   }
 
+  const handleSaveCheckup = async () => {
+    if (!result || isSaving || isSaved) return
+
+    setIsSaving(true)
+
+    try {
+      await saveDiagnosisHistory(result)
+      setIsSaved(true)
+
+      showToast(
+        language === 'te'
+          ? 'చెకప్ హిస్టరీలో సేవ్ అయింది.'
+          : 'Checkup saved to History.',
+        'success'
+      )
+    } catch (err) {
+      showToast(
+        err.message || 'Failed to save checkup.',
+        'error'
+      )
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{t.diagnosis.title}</h1>
-        <p className="mt-1 text-sm text-gray-600">{t.diagnosis.subtitle}</p>
+        <h1 className="text-2xl font-bold text-gray-900">
+          {t.diagnosis.title}
+        </h1>
+        <p className="mt-1 text-sm text-gray-600">
+          {t.diagnosis.subtitle}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* Left column: Upload & Form */}
         <section className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-5 sm:p-6 space-y-5">
           <div>
-            <h2 className="text-sm font-semibold text-gray-900 mb-2">{t.diagnosis.uploadLabel}</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-2">
+              {t.diagnosis.uploadLabel}
+            </h2>
+
             {!imageFile ? (
               <ImageUploader
                 onImageSelect={(file) => {
                   setImageFile(file)
                   setError('')
+                  setResult(null)
+                  setIsSaved(false)
                 }}
                 disabled={isAnalyzing}
               />
@@ -96,15 +138,24 @@ export default function Diagnosis() {
                 onRemove={() => {
                   setImageFile(null)
                   setResult(null)
+                  setIsSaved(false)
                 }}
                 disabled={isAnalyzing}
               />
             )}
           </div>
 
-          <CropSelector value={cropType} onChange={setCropType} disabled={isAnalyzing} />
+          <CropSelector
+            value={cropType}
+            onChange={setCropType}
+            disabled={isAnalyzing}
+          />
 
-          <SymptomForm value={symptoms} onChange={setSymptoms} disabled={isAnalyzing} />
+          <SymptomForm
+            value={symptoms}
+            onChange={setSymptoms}
+            disabled={isAnalyzing}
+          />
 
           {error && (
             <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-red-800">
@@ -138,8 +189,12 @@ export default function Diagnosis() {
           {isAnalyzing ? (
             <div className="rounded-2xl border border-[#E6E2D3] bg-white/90 backdrop-blur-sm shadow-xs p-10 text-center space-y-3">
               <Loader2 className="h-10 w-10 text-[#1B4332] animate-spin mx-auto" />
-              <h2 className="text-base font-bold text-gray-900">{t.diagnosis.analyzing}</h2>
-              <p className="text-sm text-gray-600">{t.diagnosis.analyzingDesc}</p>
+              <h2 className="text-base font-bold text-gray-900">
+                {t.diagnosis.analyzing}
+              </h2>
+              <p className="text-sm text-gray-600">
+                {t.diagnosis.analyzingDesc}
+              </p>
             </div>
           ) : result ? (
             <div className="space-y-3">
@@ -153,7 +208,13 @@ export default function Diagnosis() {
                   </span>
                 </div>
               )}
-              <DiagnosisResult result={result} />
+
+              <DiagnosisResult
+                result={result}
+                onSaveCheckup={handleSaveCheckup}
+                isSaving={isSaving}
+                isSaved={isSaved}
+              />
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-[#C5BEA5] bg-white/90 backdrop-blur-sm p-10 sm:p-12 text-center">
@@ -162,7 +223,11 @@ export default function Diagnosis() {
                 alt={t.diagnosis.emptyTitle}
                 className="w-32 h-32 object-contain mx-auto mb-4"
               />
-              <h2 className="text-base font-bold text-gray-900">{t.diagnosis.emptyTitle}</h2>
+
+              <h2 className="text-base font-bold text-gray-900">
+                {t.diagnosis.emptyTitle}
+              </h2>
+
               <p className="mt-1.5 text-sm text-gray-600 max-w-sm mx-auto leading-relaxed">
                 {t.diagnosis.emptyDesc}
               </p>

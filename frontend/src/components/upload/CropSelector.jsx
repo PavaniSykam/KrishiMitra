@@ -1,5 +1,5 @@
 import { CROP_OPTIONS } from '../../services/diagnosisService'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 export default function CropSelector({ value, onChange, disabled = false }) {
   const { language, t } = useLanguage()

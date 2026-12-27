@@ -1,11 +1,11 @@
-from contextlib import asynccontextmanager
+﻿from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database.mongodb import close_mongo_connection, connect_to_mongo
-from app.routers import auth, chat, report, transcribe, tts, upload
+from app.routers import auth, chat, history, report, transcribe, tts, upload, weather
 
 
 @asynccontextmanager
@@ -35,6 +35,8 @@ app.include_router(chat.router)
 app.include_router(transcribe.router)
 app.include_router(tts.router)
 app.include_router(report.router)
+app.include_router(weather.router)
+app.include_router(history.router)
 
 
 @app.get("/health", tags=["Health"])

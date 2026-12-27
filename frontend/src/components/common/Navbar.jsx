@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, LogOut, User } from 'lucide-react'
 import logoImg from '../../assets/logo.png'
 import farmerAvatarImg from '../../assets/farmer-avatar.png'
-import { useAuth } from '../../contexts/AuthContext'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useAuth } from '../../contexts/authContextStore'
+import { useLanguage } from '../../contexts/languageUtils'
 import LanguageSelector from './LanguageSelector'
-import { useToast } from './Toast'
+import { useToast } from './toastContext'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -34,13 +34,6 @@ export default function Navbar() {
   }
 
   const displayName = user?.fullName || (language === 'te' ? 'రైతు' : 'Farmer')
-  const initials = displayName
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
   return (
     <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E6E2D3]">
       <div className="h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 overflow-x-clip">

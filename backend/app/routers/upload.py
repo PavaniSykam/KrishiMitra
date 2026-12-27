@@ -5,10 +5,14 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.concurrency import run_in_threadpool
 
+from app.database.mongodb import get_database
 from app.schemas.phase1 import UploadResponse
+from app.services.auth.security import bearer_scheme, decode_access_token
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -317,6 +321,45 @@ def _run_ai_pipeline(
     )
 
 
+
+async def _try_record_diagnosis_history(
+    *,
+    credentials: Optional[HTTPAuthorizationCredentials],
+    response: UploadResponse,
+    growth_stage: Optional[str],
+    lang: str,
+) -> None:
+    """Best-effort persistence of authenticated /upload diagnoses to MongoDB."""
+    if not credentials or not credentials.credentials:
+        return
+    db = get_database()
+    if db is None:
+        return
+    try:
+        payload = decode_access_token(credentials.credentials)
+        user_id = payload.get("sub")
+        if not user_id:
+            return
+        clean_crop = response.crop.strip()
+        await db["crop_health_history"].insert_one(
+            {
+                "user_id": str(user_id),
+                "crop": clean_crop,
+                "crop_key": clean_crop.lower(),
+                "growth_stage": (growth_stage or "").strip() or "Unknown",
+                "visible_symptoms": list(response.visible_symptoms),
+                "possible_diseases": list(response.possible_diseases),
+                "confidence": response.confidence,
+                "image_quality": response.image_quality,
+                "advisory_summary": response.advisory_summary,
+                "language": lang,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+    except Exception as exc:
+        logger.debug("Skipping history persistence on /upload: %s", type(exc).__name__)
+
+
 @router.post("/upload", response_model=UploadResponse)
 async def upload_crop_image(
     file: UploadFile = File(...),
@@ -324,6 +367,7 @@ async def upload_crop_image(
     growth_stage: Optional[str] = Form(default=None),
     symptoms: Optional[str] = Form(default=None),
     language: str = Form(default="en"),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> UploadResponse:
     """Accept a crop image and metadata, then run the `ai_service` multimodal pipeline."""
     filename = file.filename or ""
@@ -353,7 +397,7 @@ async def upload_crop_image(
     lang = "te" if language.strip().lower() == "te" else "en"
 
     try:
-        return await run_in_threadpool(
+        result = await run_in_threadpool(
             _run_ai_pipeline,
             image_bytes,
             display_crop=display_crop,
@@ -362,6 +406,13 @@ async def upload_crop_image(
             symptoms=symptoms,
             lang=lang,
         )
+        await _try_record_diagnosis_history(
+            credentials=credentials,
+            response=result,
+            growth_stage=growth_stage,
+            lang=lang,
+        )
+        return result
     except HTTPException:
         raise
     except (ValueError, json.JSONDecodeError) as exc:

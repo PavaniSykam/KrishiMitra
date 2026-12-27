@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import { Globe } from 'lucide-react'
 import cardChatbotImg from '../assets/card-chatbot.png'
-import { useAuth } from '../contexts/AuthContext'
-import { useLanguage } from '../contexts/LanguageContext'
+import { useAuth } from '../contexts/authContextStore'
+import { useLanguage } from '../contexts/languageUtils'
 import { STARTER_QUESTIONS, sendChatMessage } from '../services/chatService'
 import { useSpeechOutput } from '../hooks/useSpeechOutput'
 import ChatWindow from '../components/chatbot/ChatWindow'
 import ChatInput from '../components/chatbot/ChatInput'
 import VoiceStatus from '../components/voice/VoiceStatus'
-import { useToast } from '../components/common/Toast'
+import { useToast } from '../components/common/toastContext'
+
+function createUserMessage(text) {
+  return {
+    id: `user-${Date.now()}`,
+    role: 'user',
+    text,
+    timestamp: new Date().toISOString(),
+  }
+}
 
 export default function Chatbot() {
   const { user } = useAuth()
@@ -28,12 +37,7 @@ export default function Chatbot() {
     const clean = text.trim()
     if (!clean || isSending) return
 
-    const userMsg = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      text: clean,
-      timestamp: new Date().toISOString(),
-    }
+    const userMsg = createUserMessage(clean)
 
     setMessages((prev) => [...prev, userMsg])
     setInputValue('')

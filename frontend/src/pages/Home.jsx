@@ -5,12 +5,12 @@ import heroFarmerImg from '../assets/hero-farmer.jpg'
 import cardDiagnoseImg from '../assets/card-diagnose.png'
 import cardChatbotImg from '../assets/card-chatbot.png'
 import cardReportsImg from '../assets/card-reports.png'
-import { useAuth } from '../contexts/AuthContext'
+import { useAuth } from '../contexts/authContextStore'
 import {
   localizeCropName,
   localizeIssueText,
   useLanguage,
-} from '../contexts/LanguageContext'
+} from '../contexts/languageUtils'
 import { fetchReports } from '../services/reportService'
 import ConfidenceIndicator from '../components/diagnosis/ConfidenceIndicator'
 import ReportDownload from '../components/reports/ReportDownload'

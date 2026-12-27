@@ -1,9 +1,9 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { FileText, Home, Leaf, LogOut, MessageSquareText, ScanSearch, User } from 'lucide-react'
+import { Activity, CloudSun, FileText, Home, Landmark, Leaf, LogOut, MessageSquareText, ScanSearch, User } from 'lucide-react'
 import logoImg from '../../assets/logo.png'
-import { useAuth } from '../../contexts/AuthContext'
-import { useLanguage } from '../../contexts/LanguageContext'
-import { useToast } from './Toast'
+import { useAuth } from '../../contexts/authContextStore'
+import { useLanguage } from '../../contexts/languageUtils'
+import { useToast } from './toastContext'
 
 export default function Sidebar() {
   const { logout } = useAuth()
@@ -25,6 +25,9 @@ export default function Sidebar() {
       mobileLabel: language === 'te' ? 'చాట్' : 'Chatbot',
       icon: MessageSquareText,
     },
+    { to: '/health-monitor', label: t.nav.healthMonitor, mobileLabel: language === 'te' ? 'ఆరోగ్యం' : 'Health', icon: Activity },
+    { to: '/weather', label: t.nav.weather, mobileLabel: language === 'te' ? 'వాతావరణం' : 'Weather', icon: CloudSun },
+    { to: '/schemes', label: t.nav.schemes, mobileLabel: language === 'te' ? 'పథకాలు' : 'Schemes', icon: Landmark },
     { to: '/reports', label: t.nav.reports, mobileLabel: t.nav.reports, icon: FileText },
     { to: '/profile', label: t.nav.profile, mobileLabel: t.nav.profile, icon: User },
   ]

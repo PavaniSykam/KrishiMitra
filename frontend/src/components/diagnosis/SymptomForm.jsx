@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 import VoiceInput from '../voice/VoiceInput'
 import VoiceStatus from '../voice/VoiceStatus'
 

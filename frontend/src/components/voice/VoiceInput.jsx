@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Mic, MicOff, Square } from 'lucide-react'
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 import { useVoiceInput } from '../../hooks/useVoiceInput'
 
 export default function VoiceInput({

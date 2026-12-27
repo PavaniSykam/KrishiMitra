@@ -1,4 +1,4 @@
-import { useLanguage } from '../../contexts/LanguageContext'
+import { useLanguage } from '../../contexts/languageUtils'
 
 function parseConfidence(value) {
   if (typeof value === 'number' && !Number.isNaN(value)) {
