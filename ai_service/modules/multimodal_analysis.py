@@ -179,6 +179,30 @@ def parse_farmer_symptoms(text: str | None) -> list[str]:
     return items
 
 
+_DOC_REFUSAL_RE = re.compile(
+    r"(?:provided\s+documents?\s+(?:do|does)\s+not\s+contain|not\s+covered\s+in\s+(?:the\s+)?(?:provided|available)\s+documents?|no\s+specific\s+information\s+(?:found|available)\s+in\s+(?:the\s+)?documents?|అందుబాటులో\s+ఉన్న\s+పత్రాలలో.*సమాచారం\s+లేదు)",
+    re.IGNORECASE,
+)
+
+_DEFAULT_PREVENTION_STEPS_EN: list[str] = [
+    "**Remove** and destroy infected leaves or plant parts away from the field.",
+    "**Rotate** crops with non-host plants next season to break disease cycles.",
+    "**Space** plants properly and clear field drainage to reduce excess humidity.",
+    "**Use** healthy, disease-free seed or resistant varieties recommended by local KVK.",
+]
+
+_DEFAULT_PREVENTION_STEPS_TE: list[str] = [
+    "**తొలగించండి** — తెగులు సోకిన ఆకులు లేదా మొక్క భాగాలను పొలం నుండి దూరంగా నాశనం చేయండి.",
+    "**పంట మార్పిడి** — వచ్చే సీజన్‌లో ఇతర పంటలతో మార్పిడి చేసి తెగులు చక్రాన్ని ఆపండి.",
+    "**దూరం & డ్రైనేజీ** — మొక్కల మధ్య సరైన దూరం ఉంచి, నీరు నిలవకుండా చూడండి.",
+    "**మంచి విత్తనాలు** — స్థానిక KVK సూచించిన ఆరోగ్యకరమైన లేదా నిరోధక రకాలను వాడండి.",
+]
+
+
+def _filter_doc_refusals(items: list[str]) -> list[str]:
+    return [item for item in items if item and not _DOC_REFUSAL_RE.search(item)]
+
+
 def _clean_str_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
@@ -714,9 +738,9 @@ class MultimodalAnalysisService:
                 )
             ]
 
-            immediate_actions = [
+            immediate_actions = _filter_doc_refusals([
                 item for item in immediate_actions if item
-            ][:4]
+            ])[:4]
 
             prevention_steps = [
                 _strip_parenthetical_scientific_names(item)
@@ -725,9 +749,13 @@ class MultimodalAnalysisService:
                 )
             ]
 
-            prevention_steps = [
+            prevention_steps = _filter_doc_refusals([
                 item for item in prevention_steps if item
-            ][:4]
+            ])[:4]
+            if not prevention_steps:
+                prevention_steps = list(
+                    _DEFAULT_PREVENTION_STEPS_TE if lang == "te" else _DEFAULT_PREVENTION_STEPS_EN
+                )
 
             treatment_schedule = _parse_treatment_schedule(
                 parsed.get("treatment_schedule"),

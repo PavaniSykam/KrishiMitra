@@ -831,6 +831,26 @@ def verify_citations(
     return verified
 
 
+_TRANSLATE_TE_PROMPT = (
+    "Translate the following Telugu agricultural question into a concise, clear English search query "
+    "(5-15 words) preserving crop names, pests, diseases, and symptoms. Output ONLY the English query."
+)
+
+_GENERAL_AGRI_FALLBACK_PROMPT = """You are KrishiMitra's agricultural assistant.
+No matching official ICAR PDF excerpt was found for this question, so provide general AI agricultural guidance.
+Rules:
+1. Output ONLY a valid JSON object:
+{
+  "explanation": "1-2 sentences clearly stating this is general AI agricultural guidance (not from official PDFs) and summarizing the issue.",
+  "preventive_advice": ["Concise practical prevention bullet 1 (max 15 words)", "Bullet 2", "Bullet 3"],
+  "management_advice": ["Concise practical management bullet 1 (max 15 words)", "Bullet 2", "Bullet 3"],
+  "expert_consultation_note": "Reminder to confirm exact treatments/dosages with local KVK or Agricultural Officer."
+}
+2. Keep advice farmer-friendly, 3-4 short bullets max, no unverified numeric chemical dosages.
+3. Write ALL user-facing values in the requested output language (English or Telugu).
+"""
+
+
 class RAGAdvisorService:
     """Document-grounded agriculture RAG chatbot for Telugu and English queries."""
 
@@ -872,6 +892,98 @@ class RAGAdvisorService:
             top_k=top_k if top_k is not None else self.settings.rag_top_k,
             min_score=min_score if min_score is not None else self.settings.rag_min_score,
             crop=crop,
+        )
+
+    def _translate_telugu_to_english(self, query: str) -> str:
+        """Translate a Telugu query to concise English for TF-IDF/FAISS retrieval."""
+        if not query or not isinstance(self.groq, GroqClientWrapper):
+            return query
+        try:
+            translated = self.groq.chat_completion(
+                model=self.settings.groq_llm_model,
+                messages=[
+                    {"role": "system", "content": _TRANSLATE_TE_PROMPT},
+                    {"role": "user", "content": query},
+                ],
+                temperature=0.0,
+                max_tokens=128,
+                json_mode=False,
+            )
+            cleaned = (translated or "").strip().strip('"').strip("'")
+            return cleaned or query
+        except Exception as exc:
+            logger.info("Telugu query translation skipped (%s)", type(exc).__name__)
+            return query
+
+    def _general_llm_fallback(
+        self,
+        *,
+        cleaned_query: str,
+        lang: str,
+        lang_name: str,
+        context_hint: str | None,
+        default_expert: str,
+        disclaimer: str,
+    ) -> RAGAdvisoryResponse | None:
+        """Provide general AI agricultural guidance when no official PDF chunks match."""
+        if not isinstance(self.groq, GroqClientWrapper) and not getattr(self.groq, "_chat_responses", None):
+            return None
+
+        label_prefix = (
+            "సాధారణ AI వ్యవసాయ మార్గదర్శకత్వం (అధికారిక PDF ఆధారం లేకుండా): "
+            if lang == "te"
+            else "General AI Agricultural Guidance (not from official PDFs): "
+        )
+        lang_instruction = (
+            "IMPORTANT: Write ALL user-facing JSON values strictly in natural Telugu script (తెలుగు)."
+            if lang == "te"
+            else f"Output language: {lang_name}"
+        )
+        user_prompt = (
+            f"{lang_instruction}\n"
+            f"Farmer question: {cleaned_query}\n"
+            + (f"Additional context: {context_hint}\n" if context_hint else "")
+        )
+        try:
+            raw = self.groq.chat_completion(
+                model=self.settings.groq_llm_model,
+                messages=[
+                    {"role": "system", "content": _GENERAL_AGRI_FALLBACK_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.2,
+                max_tokens=1024,
+                json_mode=True,
+            )
+            parsed = extract_json_object(raw)
+        except Exception as exc:
+            logger.warning("General RAG fallback failed (%s)", type(exc).__name__)
+            return None
+
+        explanation = str(parsed.get("explanation") or "").strip()
+        if explanation and not explanation.lower().startswith(("general ai", "సాధారణ ai")):
+            explanation = f"{label_prefix}{explanation}"
+        elif not explanation:
+            explanation = label_prefix.rstrip(": ")
+
+        preventive = [str(x).strip() for x in (parsed.get("preventive_advice") or []) if str(x).strip()][:4]
+        management = [str(x).strip() for x in (parsed.get("management_advice") or []) if str(x).strip()][:4]
+        expert_note = str(parsed.get("expert_consultation_note") or default_expert).strip()
+
+        return RAGAdvisoryResponse(
+            query=cleaned_query,
+            language=lang,  # type: ignore[arg-type]
+            knowledge_base=self.knowledge_base,
+            grounded=False,
+            explanation=explanation,
+            preventive_advice=preventive,
+            management_advice=management,
+            citations=[],
+            expert_consultation_needed=True,
+            expert_consultation_note=expert_note,
+            disclaimer=disclaimer,
+            model_used=self.settings.groq_llm_model,
+            retrieved_count=0,
         )
 
     def advise(
@@ -925,19 +1037,38 @@ class RAGAdvisorService:
                     retrieved_count=0,
                 )
 
-            retrieval_query = (
-                f"{context_hint.strip()} {cleaned_query}"
-                if context_hint and context_hint.strip()
+            search_text = (
+                self._translate_telugu_to_english(cleaned_query)
+                if lang == "te"
                 else cleaned_query
             )
+            retrieval_query = (
+                f"{context_hint.strip()} {search_text}"
+                if context_hint and context_hint.strip()
+                else search_text
+            )
+            detected_crop = crop or detect_crop(cleaned_query) or detect_crop(search_text)
             retrieved = self.retrieve(
                 retrieval_query,
                 top_k=top_k,
                 min_score=min_score,
-                crop=crop,
+                crop=detected_crop,
             )
 
             if not retrieved:
+                llm_fallback = self._general_llm_fallback(
+                    cleaned_query=cleaned_query,
+                    lang=lang,
+                    lang_name=lang_name,
+                    context_hint=context_hint,
+                    default_expert=default_expert,
+                    disclaimer=disclaimer,
+                )
+                if llm_fallback is not None:
+                    trace_ctx["output"] = llm_fallback.model_dump()
+                    trace_ctx["metadata"]["grounded"] = False
+                    trace_ctx["metadata"]["general_llm_fallback"] = True
+                    return llm_fallback
                 fallback_msg = (
                     "ప్రస్తుతం ఉన్న నమ్మకమైన వ్యవసాయ పత్రాలలో మీ ప్రశ్నకు తగిన నిర్ధారిత సమాచారం కనుగొనబడలేదు. "
                     "తప్పు సలహాలు లేదా మందుల వివరాలు ఊహించి చెప్పలేము."
