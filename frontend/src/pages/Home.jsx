@@ -34,7 +34,7 @@ export default function Home() {
   }, [])
 
   const firstName =
-    user?.fullName?.split(' ')[0] || (language === 'te' ? 'రైతు' : 'Farmer')
+    user?.fullName?.trim() || (language === 'te' ? 'రైతు' : 'Farmer')
 
   const quickActions = [
     {
